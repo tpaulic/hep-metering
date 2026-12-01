@@ -72,7 +72,8 @@ first of the month.
 
 Attributes of `sensor.hep_account_balance`: `account_provider` (`hepi` /
 `elektra`), `tariff_model` (Elektra), `tariff_name` (tariff used in the
-calculations), `label`, `is_credit`, `customer_id`, last bill / surplus /
+calculations), `tariff_source` and `tariff_prices_as_of` (where its prices
+come from and their date), `label`, `is_credit`, `customer_id`, last bill / surplus /
 payment amount and date, `last_bill_due`, `last_bill_status`,
 `account_last_update` and `recent_transactions` (Elektra).
 

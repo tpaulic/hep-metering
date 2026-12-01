@@ -32,11 +32,18 @@ točnim datumima pomicanja sata. Nedjelje i blagdani se ne računaju posebno.
 
 Tarifa ovisi o korisničkom portalu:
 
-| Portal | Korištena tarifa | Cijene |
-| --- | --- | --- |
-| Nije postavljen | HEPI Bijeli 2026 | Ugrađene |
-| HEPI | HEPI Bijeli 2026 | Ugrađene |
-| HEP Elektra | Vaš tarifni model: Plavi, Bijeli ili Crveni | Javni cjenik HEP Elektre, s ugrađenom rezervnom kopijom |
+| Portal | Korištena tarifa | Cijene | Izvor | Cijene na dan |
+| --- | --- | --- | --- | --- |
+| Nije postavljen | HEPI Bijeli 2026 | Ugrađene | HEPI račun za kućanstvo, tarifni model HEPI Bijeli (E-K-N-BIJ1), obračunsko razdoblje 06/2026 | 2026-06-30 |
+| HEPI | HEPI Bijeli 2026 | Ugrađene | kao gore | 2026-06-30 |
+| HEP Elektra | Vaš tarifni model: Plavi, Bijeli ili Crveni | Javni cjenik HEP Elektre, dohvaća se jednom dnevno | [`obracun/cjenik`](https://mojracun.hep.hr/elektra/v1/api/obracun/cjenik) (javno, bez prijave) | Dan zadnjeg uspješnog dohvata |
+| HEP Elektra, cjenik nedostupan | kao gore | Ugrađena kopija tog cjenika | kao gore | 2026-11-30 |
+
+Korištena tarifa, njezin izvor i datum prikazani su u atributima
+`tariff_name`, `tariff_source` i `tariff_prices_as_of` senzora
+`sensor.hep_account_balance` i `sensor.hep_financial_debug`. Ugrađene HEPI
+cijene ne prate promjene cijena automatski; ažuriraju se s novim izdanjima
+integracije.
 
 Model računa:
 

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="HEP Metering & Account – Home Assistant integration for HEP customers in Croatia">
+  <img src="docs/images/banner.png" alt="HEP Metering & Account – unofficial Home Assistant integration for HEP customers in Croatia">
 </p>
 
-# HEP Metering & Account
+# HEP Metering & Account (Unofficial)
 
 **English** | [Hrvatski](README.hr.md)
 
@@ -18,7 +18,7 @@
 ---
 
 > [!NOTE]
-> This is an independent, community project. It is not affiliated with,
+> **Unofficial.** This is an independent, community project. It is not affiliated with,
 > endorsed by or supported by HEP d.d., HEP ODS, HEP Elektra or HEPI.
 > All calculations are estimates; the bill issued by HEP is always authoritative.
 
@@ -94,7 +94,7 @@ See [the entity reference](docs/entities.md) for every sensor and attribute.
 1. Install through HACS as a custom repository (or manually) –
    see [Installation](docs/installation.md).
 2. Restart Home Assistant.
-3. **Settings → Devices & services → Add integration → HEP Metering & Account**.
+3. **Settings → Devices & services → Add integration → HEP Metering & Account (Unofficial)**.
 4. Enter your mjerenje.hep.hr login and, optionally, your mojracun.hep.hr
    portal and login.
 5. Pick your metering point (OMM).
@@ -205,7 +205,8 @@ Calculated from this month's readings and your tariff.
 
 The integration reads the same data you see when you log in to
 mjerenje.hep.hr and mojracun.hep.hr in a browser, with your own login, about
-once an hour. It does not use a public HEP API: HEP may change its portals at
+once an hour, at most four requests at a time. If HEP asks it to slow down
+(HTTP 429), it pauses for at least an hour. It does not use a public HEP API: HEP may change its portals at
 any time, which can stop the integration until it is updated. You use it at
 your own risk and remain bound by the terms of use of the HEP portals – for
 example, keep your password safe and do not share it.

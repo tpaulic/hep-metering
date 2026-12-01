@@ -152,6 +152,10 @@ def calculate_financial_projection(
         "tariff_name": tariff.name,
         "tariff_valid_from": tariff.valid_from.isoformat(),
         "tariff_valid_to": tariff.valid_to.isoformat() if tariff.valid_to else None,
+        "tariff_source": tariff.source,
+        "tariff_prices_as_of": (
+            tariff.prices_as_of.isoformat() if tariff.prices_as_of else None
+        ),
         "estimated_import_cost_this_month": current["import_cost"],
         "estimated_export_credit_this_month": current["export_credit"],
         "estimated_fixed_fees_this_month": current["fixed_fees"],

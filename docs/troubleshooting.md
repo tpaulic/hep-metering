@@ -12,6 +12,7 @@
 | *HEP customer portal login failed.* | Wrong mojracun.hep.hr login, or the wrong portal selected. Try `hepi` instead of `elektra` or the other way round – see [Which customer portal do I have?](configuration.md#which-customer-portal-do-i-have) |
 | *Could not connect to the HEP customer portal.* | mojracun.hep.hr is unreachable. Try again later or leave the account empty and add it later in the options. |
 | *This OMM is already configured.* | The metering point already has an entry. |
+| *HEP is temporarily limiting requests. Please try again later.* | HEP answered HTTP 429 (too many requests). Wait and try again; see [HEP is limiting requests](#hep-is-limiting-requests). |
 | *This metering point (OMM) is not on that HEP Metering account.* | When changing the login: the new account does not include this entry's metering point. Use the account the metering point belongs to, or add a new entry. |
 
 ## Sensors are unavailable or unknown
@@ -39,6 +40,20 @@ was installed. The forecast stops at such a month; nothing needs to be done.
 If it appears for the current month on all entries, make sure you run version
 0.2.0 or newer, which keeps each entry's login separate.
 
+## HEP is limiting requests
+
+If HEP answers HTTP 429 (too many requests), or 503 with a `Retry-After`
+header, the integration stops sending requests for that entry:
+
+- for as long as HEP asks in `Retry-After`, but at least one hour;
+- without `Retry-After`, for 1 hour, then 2, 4, … hours on repeated limits,
+  at most 24 hours;
+- the pause also holds when Home Assistant retries the setup.
+
+The sensors keep their last values until the next successful update, and the
+log shows *HEP is limiting requests … pausing requests*. Nothing needs to be
+done; the next successful update clears the pause.
+
 ## HEP changed its API
 
 The integration detects the metering API version automatically and runs the
@@ -63,7 +78,7 @@ logger:
     custom_components.hep_metering: debug
 ```
 
-Or temporarily: **Settings → Devices & services → HEP Metering & Account → ⋮ →
+Or temporarily: **Settings → Devices & services → HEP Metering & Account (Unofficial) → ⋮ →
 Enable debug logging**, reproduce the problem, then **Disable debug logging**
 to download the log.
 
@@ -76,8 +91,9 @@ Before posting logs, screenshots or sensor attributes in an issue, remove:
 - the attributes of `sensor.hep_debug` and `sensor.hep_account_balance`
   (`customer_id`, `recent_transactions`).
 
-The integration never logs passwords, but HEP's error responses are logged
-(first 300 characters) and could contain account details.
+The integration never logs passwords, tokens or the content of HEP's
+responses. Logged URLs have the metering point code and customer IDs replaced
+with `***`.
 
 ## Reporting a problem
 

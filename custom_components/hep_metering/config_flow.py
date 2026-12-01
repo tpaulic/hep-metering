@@ -14,6 +14,7 @@ from .api import (
     HepAccountClient,
     HepElektraAccountClient,
     HepMeteringClient,
+    HepRateLimitedError,
     is_trusted_metering_url,
     metering_api_version,
     normalize_api_base_url,
@@ -44,6 +45,15 @@ _LOGGER = logging.getLogger(__name__)
 
 ACCOUNT_PROVIDER_NONE = "none"
 
+# Errors of a customer portal login that are reported in the form.
+_ACCOUNT_ERRORS = (
+    aiohttp.ClientError,
+    TimeoutError,
+    RuntimeError,
+    TypeError,
+    HepRateLimitedError,
+)
+
 
 async def _validate_account(
     hass: Any, provider: str, username: str, password: str
@@ -57,6 +67,8 @@ async def _validate_account(
 
 
 def _account_error(err: Exception) -> str:
+    if isinstance(err, HepRateLimitedError):
+        return "rate_limited"
     if isinstance(err, aiohttp.ClientResponseError) and err.status in (400, 401, 403):
         return "account_auth_failed"
     if isinstance(err, RuntimeError):
@@ -86,6 +98,8 @@ async def _validate_metering(
             omm_list = await HepMeteringClient(
                 session, username, password, "", base_url
             ).fetch_omm_list()
+    except HepRateLimitedError:
+        return "rate_limited"
     except aiohttp.ClientResponseError as err:
         return "auth_failed" if err.status in (401, 403) else "cannot_connect"
     except (aiohttp.ClientError, TimeoutError):
@@ -140,7 +154,7 @@ async def async_credential_updates(
                 data[CONF_ACCOUNT_USERNAME],
                 account_password,
             )
-        except (aiohttp.ClientError, TimeoutError, RuntimeError, TypeError) as err:
+        except _ACCOUNT_ERRORS as err:
             return _account_error(err), {}
         updates[CONF_ACCOUNT_PASSWORD] = account_password
 
@@ -212,6 +226,8 @@ class HepMeteringConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         base_url=self._metering_api_url,
                     )
                     self._omm_list = await client.fetch_omm_list()
+            except HepRateLimitedError:
+                errors["base"] = "rate_limited"
             except aiohttp.ClientResponseError as err:
                 if err.status in (401, 403):
                     errors["base"] = "auth_failed"
@@ -233,7 +249,7 @@ class HepMeteringConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             self._account_username,
                             self._account_password,
                         )
-                    except (aiohttp.ClientError, TimeoutError, RuntimeError, TypeError) as err:
+                    except _ACCOUNT_ERRORS as err:
                         errors["base"] = _account_error(err)
                 if not errors:
                     return await self.async_step_omm()
@@ -438,7 +454,7 @@ class HepMeteringOptionsFlow(config_entries.OptionsFlow):
                 else:
                     try:
                         await _validate_account(self.hass, provider, username, password)
-                    except (aiohttp.ClientError, TimeoutError, RuntimeError, TypeError) as err:
+                    except _ACCOUNT_ERRORS as err:
                         errors["base"] = _account_error(err)
                     else:
                         data.update(
@@ -503,6 +519,8 @@ class HepMeteringOptionsFlow(config_entries.OptionsFlow):
                             self.config_entry.data[CONF_METERING_USERNAME],
                             self.config_entry.data[CONF_METERING_PASSWORD],
                         )
+            except HepRateLimitedError:
+                errors["base"] = "rate_limited"
             except aiohttp.ClientResponseError as err:
                 if err.status in (401, 403):
                     errors["base"] = "auth_failed"

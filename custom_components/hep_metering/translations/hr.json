@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "HEP Metering & Account",
+        "title": "HEP Metering & Account (neslužbeno)",
         "description": "Unesite prijavu za mjerenje.hep.hr i, po želji, za svoj HEP korisnički portal na mojracun.hep.hr: HEPI (tržišna opskrba) ili HEP Elektra (univerzalna usluga, npr. Kućanstvo Plavi/Bijeli).",
         "data": {
           "metering_username": "Korisničko ime za HEP mjerenje",
@@ -37,7 +37,8 @@
       "account_auth_failed": "Prijava na HEP korisnički portal nije uspjela. Provjerite portal (HEPI ili Elektra), korisničko ime i lozinku.",
       "account_cannot_connect": "Nije moguće spojiti se na HEP korisnički portal.",
       "missing_credentials": "Unesite korisničko ime i lozinku.",
-      "omm_not_on_account": "Ovo mjerno mjesto (OMM) nije na tom računu za HEP mjerenje."
+      "omm_not_on_account": "Ovo mjerno mjesto (OMM) nije na tom računu za HEP mjerenje.",
+      "rate_limited": "HEP trenutno ograničava broj zahtjeva. Pokušajte ponovno kasnije."
     },
     "abort": {
       "already_configured": "Ovaj OMM je već dodan.",
@@ -98,7 +99,8 @@
       "unknown": "Neočekivana greška.",
       "missing_credentials": "Unesite korisničko ime i lozinku.",
       "omm_not_on_account": "Ovo mjerno mjesto (OMM) nije na tom računu za HEP mjerenje.",
-      "untrusted_api_url": "Dopuštena je samo HTTPS adresa na mjerenje.hep.hr, jer se na nju šalje prijava za HEP mjerenje."
+      "untrusted_api_url": "Dopuštena je samo HTTPS adresa na mjerenje.hep.hr, jer se na nju šalje prijava za HEP mjerenje.",
+      "rate_limited": "HEP trenutno ograničava broj zahtjeva. Pokušajte ponovno kasnije."
     }
   }
 }

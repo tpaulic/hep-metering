@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "HEP Metering & Account",
+        "title": "HEP Metering & Account (Unofficial)",
         "description": "Enter credentials for mjerenje.hep.hr and optionally for your HEP customer portal on mojracun.hep.hr: HEPI (market supply) or HEP Elektra (regulated supply, e.g. Kućanstvo Plavi/Bijeli).",
         "data": {
           "metering_username": "HEP Metering username",
@@ -37,7 +37,8 @@
       "account_auth_failed": "HEP customer portal login failed. Check the portal (HEPI or Elektra), username and password.",
       "account_cannot_connect": "Could not connect to the HEP customer portal.",
       "missing_credentials": "Enter both username and password.",
-      "omm_not_on_account": "This metering point (OMM) is not on that HEP Metering account."
+      "omm_not_on_account": "This metering point (OMM) is not on that HEP Metering account.",
+      "rate_limited": "HEP is temporarily limiting requests. Please try again later."
     },
     "abort": {
       "already_configured": "This OMM is already configured.",
@@ -98,7 +99,8 @@
       "unknown": "Unexpected error.",
       "missing_credentials": "Enter both username and password.",
       "omm_not_on_account": "This metering point (OMM) is not on that HEP Metering account.",
-      "untrusted_api_url": "Only an HTTPS address on mjerenje.hep.hr is allowed, because the HEP Metering login is sent to it."
+      "untrusted_api_url": "Only an HTTPS address on mjerenje.hep.hr is allowed, because the HEP Metering login is sent to it.",
+      "rate_limited": "HEP is temporarily limiting requests. Please try again later."
     }
   }
 }

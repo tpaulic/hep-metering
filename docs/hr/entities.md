@@ -72,7 +72,8 @@ mjesecu.
 
 Atributi senzora `sensor.hep_account_balance`: `account_provider` (`hepi` /
 `elektra`), `tariff_model` (Elektra), `tariff_name` (tarifa korištena u
-izračunu), `label`, `is_credit`, `customer_id`, iznos i datum zadnjeg računa /
+izračunu), `tariff_source` i `tariff_prices_as_of` (izvor cijena i njihov
+datum), `label`, `is_credit`, `customer_id`, iznos i datum zadnjeg računa /
 viška / uplate, `last_bill_due`, `last_bill_status`, `account_last_update` i
 `recent_transactions` (Elektra).
 

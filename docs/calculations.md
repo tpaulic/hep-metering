@@ -33,11 +33,18 @@ DST switch dates, and does not treat Sundays or holidays differently.
 
 The tariff is chosen by the customer portal:
 
-| Portal | Tariff used | Prices |
-| --- | --- | --- |
-| None configured | HEPI Bijeli 2026 | Built in |
-| HEPI | HEPI Bijeli 2026 | Built in |
-| HEP Elektra | Your tariff model: Plavi, Bijeli or Crveni | Elektra's public price list, with a built-in fallback |
+| Portal | Tariff used | Prices | Source | Prices as of |
+| --- | --- | --- | --- | --- |
+| None configured | HEPI Bijeli 2026 | Built in | HEPI household bill, tariff model HEPI Bijeli (E-K-N-BIJ1), billing period 06/2026 | 2026-06-30 |
+| HEPI | HEPI Bijeli 2026 | Built in | as above | 2026-06-30 |
+| HEP Elektra | Your tariff model: Plavi, Bijeli or Crveni | Elektra's public price list, fetched daily | [`obracun/cjenik`](https://mojracun.hep.hr/elektra/v1/api/obracun/cjenik) (public, no login) | Day of the last successful fetch |
+| HEP Elektra, price list unreachable | as above | Built-in copy of that price list | as above | 2026-11-30 |
+
+The tariff in use, its source and date are shown in the `tariff_name`,
+`tariff_source` and `tariff_prices_as_of` attributes of
+`sensor.hep_account_balance` and `sensor.hep_financial_debug`. The built-in
+HEPI prices do not follow price changes automatically; they are updated with
+new releases of the integration.
 
 The bill model:
 

@@ -18,7 +18,11 @@ Other safeguards:
   not kept in the config entry.
 - Attributes with personal account details (customer ID, supply address,
   transactions) are excluded from Home Assistant's history database.
-- Passwords and request bodies are never logged.
+- Passwords, tokens, request bodies and HEP's responses are never logged;
+  logged URLs have the metering point code and customer IDs masked.
+- When HEP limits requests (HTTP 429, or 503 with `Retry-After`), the
+  integration pauses all requests for that entry for at least an hour,
+  doubling the pause on repeated limits (at most 24 hours).
 
 ## Reporting a vulnerability
 

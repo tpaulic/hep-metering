@@ -71,6 +71,8 @@ def _account_attrs(d: dict[str, Any]) -> dict[str, Any]:
         "account_provider": d.get("account_provider"),
         "tariff_model": d.get("account_tariff_model"),
         "tariff_name": d.get("tariff_name"),
+        "tariff_source": d.get("tariff_source"),
+        "tariff_prices_as_of": d.get("tariff_prices_as_of"),
         "label": d.get("label"),
         "is_credit": d.get("is_credit"),
         "customer_id": d.get("customer_id"),
@@ -296,6 +298,9 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         value_fn=lambda d: d.get("projected_account_balance"),
         attr_fn=lambda d: {
             "formula": f"{d.get('projection_base_balance',0)} + {d.get('unbilled_previous_month_result',0)} + {d.get('estimated_month_result',0)} = {d.get('projected_account_balance',0)}",
+            "tariff_name": d.get("tariff_name"),
+            "tariff_source": d.get("tariff_source"),
+            "tariff_prices_as_of": d.get("tariff_prices_as_of"),
             "projection_base_balance": d.get("projection_base_balance"),
             "current_balance": d.get("balance"),
             "last_billed_period": d.get("account_last_billed_period"),

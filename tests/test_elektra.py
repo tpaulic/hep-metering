@@ -128,3 +128,35 @@ def test_billing_validation_compares_net_result_for_elektra() -> None:
 
     assert attrs["validation_ready"] is True
     assert attrs["status"] == "Validated"
+
+
+def test_every_tariff_names_its_source_and_date() -> None:
+    from datetime import date
+
+    from custom_components.hep_metering.tariffs import (
+        DEFAULT_TARIFF,
+        ELEKTRA_CJENIK_FALLBACK_DATE,
+        ELEKTRA_CJENIK_URL,
+    )
+
+    assert "06/2026" in DEFAULT_TARIFF.source
+    assert DEFAULT_TARIFF.prices_as_of == date(2026, 6, 30)
+
+    fallback = elektra_tariff("Kućanstvo Plavi")
+    assert fallback.source.startswith("Built-in copy")
+    assert ELEKTRA_CJENIK_URL in fallback.source
+    assert fallback.prices_as_of == ELEKTRA_CJENIK_FALLBACK_DATE
+
+    live = elektra_tariff("Kućanstvo Plavi", ELEKTRA_CJENIK_FALLBACK, date(2026, 12, 1))
+    assert live.source.startswith("HEP Elektra public price list")
+    assert live.prices_as_of == date(2026, 12, 1)
+
+
+def test_projection_reports_tariff_source() -> None:
+    from custom_components.hep_metering.calculations import (
+        calculate_financial_projection,
+    )
+
+    result = calculate_financial_projection({}, elektra_tariff("Kućanstvo Bijeli"))
+    assert result["tariff_source"].startswith("Built-in copy")
+    assert result["tariff_prices_as_of"] == "2026-11-30"

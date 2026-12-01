@@ -14,6 +14,7 @@ Poruke su navedene kako se prikazuju kad je Home Assistant na hrvatskom.
 | *Prijava na HEP korisnički portal nije uspjela.* | Pogrešna prijava za mojracun.hep.hr ili odabran pogrešan portal. Pokušajte `hepi` umjesto `elektra` ili obrnuto – vidi [Koji korisnički portal imam?](configuration.md#koji-korisnički-portal-imam) |
 | *Nije moguće spojiti se na HEP korisnički portal.* | mojracun.hep.hr nije dostupan. Pokušajte kasnije ili ostavite račun prazan i dodajte ga kasnije u opcijama. |
 | *Ovaj OMM je već dodan.* | Za to mjerno mjesto već postoji unos. |
+| *HEP trenutno ograničava broj zahtjeva. Pokušajte ponovno kasnije.* | HEP je odgovorio s HTTP 429 (previše zahtjeva). Pričekajte i pokušajte ponovno; vidi [HEP ograničava zahtjeve](#hep-ograničava-zahtjeve). |
 | *Ovo mjerno mjesto (OMM) nije na tom računu za HEP mjerenje.* | Kod promjene prijave: novi račun ne sadrži mjerno mjesto ovog unosa. Koristite račun kojem mjerno mjesto pripada ili dodajte novi unos. |
 
 ## Senzori su nedostupni ili nepoznati
@@ -41,6 +42,20 @@ Prognoza staje na takvom mjesecu; ništa ne treba poduzimati.
 Ako se pojavljuje za tekući mjesec na svim unosima, provjerite koristite li
 verziju 0.2.0 ili noviju, u kojoj svaki unos ima zasebnu prijavu.
 
+## HEP ograničava zahtjeve
+
+Ako HEP odgovori s HTTP 429 (previše zahtjeva) ili s 503 uz zaglavlje
+`Retry-After`, integracija za taj unos prestaje slati zahtjeve:
+
+- koliko HEP traži u `Retry-After`, ali najmanje sat vremena;
+- bez `Retry-After` 1 sat, zatim 2, 4, … sata kod ponovljenih ograničenja,
+  najviše 24 sata;
+- pauza vrijedi i kad Home Assistant ponovno pokreće postavljanje.
+
+Senzori zadržavaju zadnje vrijednosti do idućeg uspješnog osvježavanja, a u
+zapisu piše *HEP is limiting requests … pausing requests*. Ništa ne treba
+poduzimati; prvo uspješno osvježavanje ukida pauzu.
+
 ## HEP je promijenio API
 
 Integracija automatski prepoznaje verziju API-ja za mjerenje i ponovno je
@@ -65,7 +80,7 @@ logger:
     custom_components.hep_metering: debug
 ```
 
-Ili privremeno: **Postavke → Uređaji i usluge → HEP Metering & Account → ⋮ →
+Ili privremeno: **Postavke → Uređaji i usluge → HEP Metering & Account (Unofficial) → ⋮ →
 Omogući zapisivanje za otklanjanje pogrešaka**, ponovite problem, zatim
 isključite zapisivanje da se zapis preuzme.
 
@@ -79,8 +94,8 @@ uklonite:
 - atribute senzora `sensor.hep_debug` i `sensor.hep_account_balance`
   (`customer_id`, `recent_transactions`).
 
-Integracija nikad ne zapisuje lozinke, ali zapisuje odgovore HEP-a na greške
-(prvih 300 znakova), a oni mogu sadržavati podatke o računu.
+Integracija nikad ne zapisuje lozinke, tokene ni sadržaj HEP-ovih odgovora. U
+zapisanim adresama šifra mjernog mjesta i ID kupca zamijenjeni su s `***`.
 
 ## Prijava problema
 

@@ -16,7 +16,7 @@ name, address, customer ID and transactions. Never post passwords.
 **Versions**
 
 - Home Assistant:
-- HEP Metering & Account:
+- HEP Metering & Account (Unofficial):
 - Customer portal: hepi / elektra / none
 - Tariff model (e.g. HEPI Bijeli, Kućanstvo Plavi):
 

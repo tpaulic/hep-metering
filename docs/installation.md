@@ -16,7 +16,7 @@ repository:
 2. Open the menu (⋮, top right) → **Custom repositories**.
 3. Repository: `https://github.com/tpaulic/hep-metering`, type: **Integration**
    → **Add**.
-4. Search HACS for **HEP Metering & Account** and open it.
+4. Search HACS for **HEP Metering & Account (Unofficial)** and open it.
 5. **Download** → pick the latest version → **Download**.
 6. Restart Home Assistant (**Settings → System → Restart**).
 
@@ -60,7 +60,7 @@ between versions, so dashboards and automations keep working.
 
 ## Removing
 
-1. **Settings → Devices & services → HEP Metering & Account** → ⋮ on each
+1. **Settings → Devices & services → HEP Metering & Account (Unofficial)** → ⋮ on each
    entry → **Delete**. This also removes the stored credentials.
 2. Remove the integration in HACS (⋮ → **Remove**), or delete
    `custom_components/hep_metering` when installed manually.

@@ -49,6 +49,11 @@ class HepTariff:
     # HEP Elektra bills surplus energy in whole kWh.
     round_surplus_kwh: bool = False
 
+    # Where the prices come from and the date they were taken, so every
+    # estimate can be traced back to a price list or a bill.
+    source: str = ""
+    prices_as_of: date | None = None
+
 
 HEPI_BIJELI_2026 = HepTariff(
     key="hepi_bijeli_2026",
@@ -73,10 +78,22 @@ HEPI_BIJELI_2026 = HepTariff(
     supply_monthly_fee=0.982,
 
     vat_rate=0.13,
+
+    source=(
+        "HEPI household bill, tariff model HEPI Bijeli (E-K-N-BIJ1), "
+        "billing period 06/2026"
+    ),
+    prices_as_of=date(2026, 6, 30),
 )
 
 
 DEFAULT_TARIFF = HEPI_BIJELI_2026
+
+# Public HEP Elektra price list; read without a login.
+ELEKTRA_CJENIK_URL = "https://mojracun.hep.hr/elektra/v1/api/obracun/cjenik"
+
+# Date of the built-in copy of the Elektra price list below.
+ELEKTRA_CJENIK_FALLBACK_DATE = date(2026, 11, 30)
 
 # HEP Elektra buys surplus energy at 80 % of its energy price, e.g. Plavi
 # 0.091324 EUR/kWh -> 0.073059 EUR/kWh on the 10/2026 Elektra bill.
@@ -122,12 +139,24 @@ def elektra_tariff_key(tarifni_model: str | None) -> str:
 def elektra_tariff(
     tarifni_model: str | None,
     cjenik: dict[str, Any] | None = None,
+    fetched_on: date | None = None,
 ) -> HepTariff:
     """Build a HEP Elektra tariff from its public price list.
 
-    The red (crveni) model's power charge is not modelled.
+    ``cjenik`` is the live price list fetched on ``fetched_on``; without it
+    the built-in copy is used. The red (crveni) model's power charge is not
+    modelled.
     """
-    cjenik = cjenik or ELEKTRA_CJENIK_FALLBACK
+    if cjenik:
+        source = f"HEP Elektra public price list ({ELEKTRA_CJENIK_URL})"
+        prices_as_of = fetched_on
+    else:
+        cjenik = ELEKTRA_CJENIK_FALLBACK
+        source = (
+            "Built-in copy of the HEP Elektra public price list "
+            f"({ELEKTRA_CJENIK_URL})"
+        )
+        prices_as_of = ELEKTRA_CJENIK_FALLBACK_DATE
     key = elektra_tariff_key(tarifni_model)
     prices = cjenik[key]
     single_rate = key == "plavi"
@@ -162,4 +191,6 @@ def elektra_tariff(
         vat_rate=float(cjenik["pdv"]),
         net_metering="total" if single_rate else "per_tariff",
         round_surplus_kwh=True,
+        source=source,
+        prices_as_of=prices_as_of,
     )

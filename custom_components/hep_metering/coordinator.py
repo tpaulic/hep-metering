@@ -2,22 +2,26 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     HepAccountClient,
     HepElektraAccountClient,
     HepMeteringClient,
+    HepRateLimitedError,
+    MAX_RETRY_AFTER,
     add_months,
     is_trusted_metering_url,
     period_key,
+    safe_url,
 )
 from .calculations import (
     FORECAST_HORIZON_MONTHS,
@@ -45,6 +49,28 @@ from .tariffs import DEFAULT_TARIFF, HepTariff, elektra_tariff
 
 _LOGGER = logging.getLogger(__name__)
 
+UPDATE_INTERVAL = timedelta(hours=1)
+
+# Rate-limit state per config entry. Kept outside the coordinator so that a
+# pause also holds when Home Assistant retries the entry setup.
+_RATE_LIMIT_KEY = f"{DOMAIN}_rate_limit"
+
+
+def _update_failed(message: str, retry_after: float | None = None) -> UpdateFailed:
+    """Build UpdateFailed, with retry_after where Home Assistant supports it.
+
+    ``retry_after`` was added to UpdateFailed after Home Assistant 2025.1;
+    older versions retry at the normal interval, and the coordinator's own
+    pause still keeps requests away from HEP until the wait is over.
+    """
+    if retry_after is not None:
+        try:
+            return UpdateFailed(message, retry_after=retry_after)
+        except TypeError:
+            pass
+    return UpdateFailed(message)
+
+
 
 class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -52,7 +78,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(hours=1),
+            update_interval=UPDATE_INTERVAL,
         )
         self.entry = entry
         self.entry_data = dict(entry.data)
@@ -63,6 +89,11 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # HEP Elektra public price list, refreshed once a day.
         self._elektra_cjenik: dict[str, Any] | None = None
         self._elektra_cjenik_date: date | None = None
+        # Set when HEP answers HTTP 429 (or 503 with Retry-After): no request
+        # is sent before "paused_until". Consecutive limits double the wait.
+        self._rate_limit: dict[str, Any] = hass.data.setdefault(
+            _RATE_LIMIT_KEY, {}
+        ).setdefault(entry.entry_id, {"paused_until": None, "strikes": 0})
 
     @property
     def metering_api_url(self) -> str:
@@ -156,7 +187,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.warning(
                     "Could not fetch HEP monthly history for the prepayment "
                     "forecast: %s",
-                    err,
+                    type(err).__name__,
                 )
             self._monthly_history.update(fetched)
             still_missing = len(missing) - len(fetched)
@@ -210,10 +241,14 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.warning(
                     "Could not fetch the HEP Elektra price list; using the "
                     "built-in prices: %s",
-                    err,
+                    type(err).__name__,
                 )
         try:
-            return elektra_tariff(data.get("account_tariff_model"), self._elektra_cjenik)
+            return elektra_tariff(
+                data.get("account_tariff_model"),
+                self._elektra_cjenik,
+                self._elektra_cjenik_date,
+            )
         except (KeyError, TypeError, ValueError) as err:
             _LOGGER.warning(
                 "Unexpected HEP Elektra price list; using the built-in prices: %s",
@@ -221,40 +256,79 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             return elektra_tariff(data.get("account_tariff_model"))
 
+    def _pause_after_rate_limit(self, err: HepRateLimitedError) -> float:
+        """Remember to send nothing to HEP for a while; return the wait in s."""
+        self._rate_limit["strikes"] += 1
+        backoff = UPDATE_INTERVAL.total_seconds() * 2 ** (self._rate_limit["strikes"] - 1)
+        wait = min(max(err.retry_after or 0.0, backoff), float(MAX_RETRY_AFTER))
+        self._rate_limit["paused_until"] = dt_util.utcnow() + timedelta(seconds=wait)
+        return wait
+
     async def _async_update_data(self) -> dict[str, Any]:
-        try:
-            data = await self._async_fetch_metering()
-
-            data.update(await self._async_fetch_account())
-            tariff = await self._async_tariff(data)
-            data.update(calculate_financial_projection(data, tariff))
-
-            today = date.today()
-            history = await self._async_monthly_history(today)
-            history[data["previous_month_period"]] = {
-                "import_vt_kwh": data.get("previous_import_month_vt_kwh", 0),
-                "import_nt_kwh": data.get("previous_import_month_nt_kwh", 0),
-                "export_vt_kwh": data.get("previous_export_month_vt_kwh", 0),
-                "export_nt_kwh": data.get("previous_export_month_nt_kwh", 0),
-                "records": min(
-                    int(data.get("previous_import_month_records", 0) or 0),
-                    int(data.get("previous_export_month_records", 0) or 0),
-                ),
-            }
-            data.update(
-                calculate_prepayment_forecast(
-                    data,
-                    history,
-                    today,
-                    tariff,
-                    planned_monthly_payment=float(
-                        self.entry.options.get(CONF_PLANNED_MONTHLY_PAYMENT, 0) or 0
-                    ),
+        paused_until: datetime | None = self._rate_limit["paused_until"]
+        if paused_until is not None:
+            remaining = (paused_until - dt_util.utcnow()).total_seconds()
+            if remaining > 0:
+                raise _update_failed(
+                    f"Waiting {int(remaining)} s before contacting HEP again "
+                    "(HEP asked to limit requests)",
+                    remaining,
                 )
-            )
-            data["forecast_has_account_data"] = "balance" in data
-            return data
+            self._rate_limit["paused_until"] = None
+
+        try:
+            data = await self._async_update_from_hep()
+        except HepRateLimitedError as err:
+            wait = self._pause_after_rate_limit(err)
+            raise _update_failed(
+                f"HEP asked to limit requests (HTTP {err.status}); "
+                f"next attempt in {int(wait)} s",
+                wait,
+            ) from err
         except aiohttp.ClientResponseError as err:
             if err.status in (401, 403):
                 raise ConfigEntryAuthFailed from err
-            raise
+            # The error text holds the full URL with the metering point code.
+            raise _update_failed(
+                f"HEP returned HTTP {err.status} for "
+                f"{safe_url(str(err.request_info.real_url))}"
+            ) from err
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise _update_failed(f"Could not reach HEP: {type(err).__name__}") from err
+
+        self._rate_limit["strikes"] = 0
+        return data
+
+    async def _async_update_from_hep(self) -> dict[str, Any]:
+        """Fetch everything from HEP and calculate the derived values."""
+        data = await self._async_fetch_metering()
+
+        data.update(await self._async_fetch_account())
+        tariff = await self._async_tariff(data)
+        data.update(calculate_financial_projection(data, tariff))
+
+        today = date.today()
+        history = await self._async_monthly_history(today)
+        history[data["previous_month_period"]] = {
+            "import_vt_kwh": data.get("previous_import_month_vt_kwh", 0),
+            "import_nt_kwh": data.get("previous_import_month_nt_kwh", 0),
+            "export_vt_kwh": data.get("previous_export_month_vt_kwh", 0),
+            "export_nt_kwh": data.get("previous_export_month_nt_kwh", 0),
+            "records": min(
+                int(data.get("previous_import_month_records", 0) or 0),
+                int(data.get("previous_export_month_records", 0) or 0),
+            ),
+        }
+        data.update(
+            calculate_prepayment_forecast(
+                data,
+                history,
+                today,
+                tariff,
+                planned_monthly_payment=float(
+                    self.entry.options.get(CONF_PLANNED_MONTHLY_PAYMENT, 0) or 0
+                ),
+            )
+        )
+        data["forecast_has_account_data"] = "balance" in data
+        return data

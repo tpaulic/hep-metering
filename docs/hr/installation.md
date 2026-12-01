@@ -16,7 +16,7 @@ repozitorij:
 2. Otvorite izbornik (⋮, gore desno) → **Custom repositories**.
 3. Repozitorij: `https://github.com/tpaulic/hep-metering`, tip:
    **Integration** → **Add**.
-4. U HACS-u potražite **HEP Metering & Account** i otvorite je.
+4. U HACS-u potražite **HEP Metering & Account (Unofficial)** i otvorite je.
 5. **Download** → odaberite najnoviju verziju → **Download**.
 6. Ponovno pokrenite Home Assistant (**Postavke → Sustav → Ponovno pokreni**).
 
@@ -60,7 +60,7 @@ ostaju isti između verzija, pa dashboardi i automatizacije nastavljaju raditi.
 
 ## Uklanjanje
 
-1. **Postavke → Uređaji i usluge → HEP Metering & Account** → ⋮ na svakom
+1. **Postavke → Uređaji i usluge → HEP Metering & Account (Unofficial)** → ⋮ na svakom
    unosu → **Izbriši**. Time se brišu i spremljene prijave.
 2. Uklonite integraciju u HACS-u (⋮ → **Remove**) ili, kod ručne instalacije,
    obrišite `custom_components/hep_metering`.

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="HEP Metering & Account – Home Assistant integracija za kupce HEP-a">
+  <img src="docs/images/banner.png" alt="HEP Metering & Account – neslužbena Home Assistant integracija za kupce HEP-a">
 </p>
 
-# HEP Metering & Account
+# HEP Metering & Account (Unofficial)
 
 [English](README.md) | **Hrvatski**
 
@@ -10,7 +10,7 @@ Home Assistant integracija za kupce HEP-a: podaci s pametnog brojila s
 **mjerenje.hep.hr** i stanje računa s **mojracun.hep.hr** (HEPI i HEP Elektra).
 
 > [!NOTE]
-> Neovisan projekt zajednice, nije povezan s HEP d.d., HEP ODS-om, HEP
+> **Neslužbeno.** Neovisan projekt zajednice, nije povezan s HEP d.d., HEP ODS-om, HEP
 > Elektrom ni HEPI-jem. Svi izračuni su procjene; mjerodavan je račun HEP-a.
 
 ## Što integracija radi
@@ -54,7 +54,7 @@ pametnim brojilom.
 
 **HACS:** HACS → ⋮ → **Custom repositories** →
 `https://github.com/tpaulic/hep-metering`, tip **Integration** → potraži
-**HEP Metering & Account** → **Download** → ponovno pokreni Home Assistant.
+**HEP Metering & Account (Unofficial)** → **Download** → ponovno pokreni Home Assistant.
 
 **Ručno:** kopiraj `custom_components/hep_metering` u
 `<config>/custom_components/hep_metering` i ponovno pokreni Home Assistant.
@@ -63,7 +63,7 @@ Detaljno: [Instalacija](docs/hr/installation.md).
 
 ## Postavljanje
 
-1. **Postavke → Uređaji i usluge → Dodaj integraciju → HEP Metering & Account**
+1. **Postavke → Uređaji i usluge → Dodaj integraciju → HEP Metering & Account (Unofficial)**
 2. Unesi korisničko ime i lozinku za mjerenje.hep.hr.
 3. Neobavezno: odaberi portal (`hepi` ili `elektra`) i unesi prijavu za
    mojracun.hep.hr. Portal je onaj koji ti šalje račune za struju.
@@ -178,8 +178,9 @@ Dokumentacija je dostupna i [na engleskom](README.md#documentation).
 ## Korištenje HEP portala
 
 Integracija čita iste podatke koje vidiš kad se u pregledniku prijaviš na
-mjerenje.hep.hr i mojracun.hep.hr, s tvojom prijavom, otprilike jednom na sat.
-Ne koristi javni HEP API: HEP može u bilo kojem trenutku promijeniti portale,
+mjerenje.hep.hr i mojracun.hep.hr, s tvojom prijavom, otprilike jednom na sat i
+najviše četiri zahtjeva istovremeno. Ako HEP zatraži usporavanje (HTTP 429),
+pauzira najmanje sat vremena. Ne koristi javni HEP API: HEP može u bilo kojem trenutku promijeniti portale,
 pa integracija može prestati raditi dok se ne ažurira. Koristiš je na vlastitu
 odgovornost i i dalje vrijede uvjeti korištenja HEP portala – npr. čuvaj
 lozinku i ne daj je drugima.

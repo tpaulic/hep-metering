@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.4.0 - 2026-12-01
+
+### Security
+
+* HEP's responses are no longer written to the log, and logged URLs have the
+  metering point code and customer IDs masked. A failed HEPI login no longer
+  puts the portal's response into the error message, and update errors no
+  longer contain the full request URL.
+
+### Added
+
+* Rate limiting: when HEP answers HTTP 429, or 503 with `Retry-After`, the
+  integration pauses all requests for that entry for as long as HEP asks, at
+  least one hour, doubling the pause on repeated limits (at most 24 hours).
+  The pause also holds across setup retries, and the monthly history fetch
+  stops at the first limited request.
+* Every tariff records where its prices come from and their date, shown in
+  the `tariff_source` and `tariff_prices_as_of` attributes and in the
+  documentation.
+
+### Changed
+
+* The integration is named "HEP Metering & Account (Unofficial)" in Home
+  Assistant, HACS and the documentation, and the banner and social preview
+  say it is unofficial. Entity IDs do not change.
+
+### Removed
+
+* Unused duplicate price constants from `const.py`.
+
+---
+
 ## 1.3.0 - 2026-12-01
 
 ### Security

@@ -33,7 +33,7 @@ both portals in a browser.
 
 ## Step 1 – credentials
 
-**Settings → Devices & services → Add integration → HEP Metering & Account**
+**Settings → Devices & services → Add integration → HEP Metering & Account (Unofficial)**
 
 | Field | Description |
 | --- | --- |
@@ -61,7 +61,7 @@ Pick the metering point to add. Every metering point is a separate
 
 ### Several metering points
 
-Run **Add integration → HEP Metering & Account** again for each additional
+Run **Add integration → HEP Metering & Account (Unofficial)** again for each additional
 metering point (the same or a different HEP account). Each entry keeps its own
 login session, so entries with different HEP accounts do not interfere.
 
@@ -92,7 +92,7 @@ Next steps:
 
 ## Options
 
-**Settings → Devices & services → HEP Metering & Account → Configure**
+**Settings → Devices & services → HEP Metering & Account (Unofficial) → Configure**
 opens a menu with four sections. Saving any of them reloads the entry.
 
 ### HEP Metering login
@@ -164,5 +164,5 @@ Entities, history and dashboards are not affected.
 
 ## Removing a metering point
 
-**Settings → Devices & services → HEP Metering & Account** → ⋮ on the entry →
+**Settings → Devices & services → HEP Metering & Account (Unofficial)** → ⋮ on the entry →
 **Delete**.

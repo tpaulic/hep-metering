@@ -34,7 +34,7 @@ pokušajte prijaviti na oba portala.
 
 ## 1. korak – prijava
 
-**Postavke → Uređaji i usluge → Dodaj integraciju → HEP Metering & Account**
+**Postavke → Uređaji i usluge → Dodaj integraciju → HEP Metering & Account (Unofficial)**
 
 | Polje | Opis |
 | --- | --- |
@@ -92,7 +92,7 @@ Dalje:
 
 ## Opcije
 
-**Postavke → Uređaji i usluge → HEP Metering & Account → Konfiguriraj**
+**Postavke → Uređaji i usluge → HEP Metering & Account (Unofficial) → Konfiguriraj**
 otvara izbornik s četiri dijela. Spremanje bilo kojeg od njih ponovno učitava
 unos.
 
@@ -165,5 +165,5 @@ Entiteti, povijest i dashboardi ostaju netaknuti.
 
 ## Uklanjanje mjernog mjesta
 
-**Postavke → Uređaji i usluge → HEP Metering & Account** → ⋮ na unosu →
+**Postavke → Uređaji i usluge → HEP Metering & Account (Unofficial)** → ⋮ na unosu →
 **Izbriši**.

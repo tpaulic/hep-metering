@@ -27,7 +27,7 @@ class HepEntity(CoordinatorEntity[HepDataCoordinator]):
             "identifiers": {(DOMAIN, str(omm))},
             "name": f"HEP Metering - {address or omm}",
             "manufacturer": "HEP",
-            "model": "HEP Metering & Account",
+            "model": "HEP Metering & Account (Unofficial)",
         }
 
 

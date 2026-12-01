@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -59,6 +61,53 @@ def metering_api_version(base_url: str) -> str:
     return parts[api_index - 1] if api_index > 0 else "custom"
 
 
+# Longest wait honoured from a Retry-After header.
+MAX_RETRY_AFTER = 24 * 60 * 60
+
+_ID_IN_PATH = re.compile(r"\d{5,}")
+
+
+class HepRateLimitedError(Exception):
+    """HEP asked the integration to slow down (HTTP 429, or 503 with Retry-After).
+
+    ``retry_after`` is the wait in seconds that HEP asked for, or None.
+    It is deliberately not an aiohttp error, so callers that retry on
+    connection errors do not retry this one.
+    """
+
+    def __init__(self, status: int, retry_after: float | None) -> None:
+        super().__init__(f"HEP returned HTTP {status}; retry after {retry_after} s")
+        self.status = status
+        self.retry_after = retry_after
+
+
+def parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
+    """Return the Retry-After wait in seconds (delta-seconds or HTTP date)."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        seconds = float(value)
+    else:
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        seconds = (when - (now or datetime.now(timezone.utc))).total_seconds()
+    return min(max(seconds, 0.0), float(MAX_RETRY_AFTER))
+
+
+def safe_url(url: str) -> str:
+    """Return a URL fit for logs: no query, IDs in the path masked.
+
+    Paths contain the metering point code (OMM) and customer IDs.
+    """
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.hostname}{_ID_IN_PATH.sub('***', parts.path)}"
+
+
 async def _request_json(
     session: aiohttp.ClientSession,
     method: str,
@@ -67,7 +116,12 @@ async def _request_json(
     log_errors: bool = True,
     **kwargs: Any,
 ) -> Any:
-    """Request JSON and log actionable HTTP diagnostics."""
+    """Request JSON and log HTTP diagnostics without personal data.
+
+    Response bodies are never logged: they can contain names, addresses,
+    customer IDs or tokens. Only the status, reason and content type are.
+    """
+    log = _LOGGER.error if log_errors else _LOGGER.debug
     try:
         async with session.request(
             method,
@@ -75,36 +129,45 @@ async def _request_json(
             timeout=_REQUEST_TIMEOUT,
             **kwargs,
         ) as resp:
-            if resp.status >= 400:
-                response_text = (await resp.text()).replace("\n", " ")[:300]
-                log = _LOGGER.error if log_errors else _LOGGER.debug
-                log(
-                    "HEP API request failed: %s %s returned HTTP %s (%s); response=%r",
+            retry_after = parse_retry_after(resp.headers.get("Retry-After"))
+            if resp.status == 429 or (resp.status == 503 and retry_after is not None):
+                _LOGGER.warning(
+                    "HEP is limiting requests: %s %s returned HTTP %s; "
+                    "pausing requests for %s s",
                     method,
-                    url,
+                    safe_url(url),
+                    resp.status,
+                    retry_after if retry_after is not None else "a while",
+                )
+                raise HepRateLimitedError(resp.status, retry_after)
+
+            if resp.status >= 400:
+                log(
+                    "HEP API request failed: %s %s returned HTTP %s (%s)",
+                    method,
+                    safe_url(url),
                     resp.status,
                     resp.reason,
-                    response_text,
                 )
                 resp.raise_for_status()
 
             try:
                 return await resp.json()
             except (aiohttp.ContentTypeError, ValueError):
-                response_text = (await resp.text()).replace("\n", " ")[:300]
-                log = _LOGGER.error if log_errors else _LOGGER.debug
                 log(
-                    "HEP API returned a non-JSON response: %s %s; "
-                    "content_type=%s response=%r",
+                    "HEP API returned a non-JSON response: %s %s; content_type=%s",
                     method,
-                    url,
+                    safe_url(url),
                     resp.headers.get("Content-Type"),
-                    response_text,
                 )
                 raise
     except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as err:
-        log = _LOGGER.error if log_errors else _LOGGER.debug
-        log("HEP API request failed: %s %s: %s", method, url, err)
+        log(
+            "HEP API request failed: %s %s: %s",
+            method,
+            safe_url(url),
+            type(err).__name__,
+        )
         raise
 
 
@@ -369,12 +432,20 @@ class HepMeteringClient:
         today = date.today()
         semaphore = asyncio.Semaphore(max_concurrency)
 
+        rate_limited: list[HepRateLimitedError] = []
+
         async def _get(direction: str, month: date) -> list[dict[str, Any]]:
             async with semaphore:
+                if rate_limited:
+                    # HEP asked to slow down: send no further requests.
+                    raise rate_limited[0]
                 try:
                     return await self.get_month_data(
                         direction, month, log_errors=False
                     )
+                except HepRateLimitedError as err:
+                    rate_limited.append(err)
+                    raise
                 except aiohttp.ClientResponseError as err:
                     if err.status == 400:
                         return []
@@ -389,6 +460,8 @@ class HepMeteringClient:
             ),
             return_exceptions=True,
         )
+        if rate_limited:
+            raise rate_limited[0]
 
         result: dict[str, dict[str, float | int]] = {}
         for index, month in enumerate(month_starts):
@@ -397,10 +470,9 @@ class HepMeteringClient:
             failed = [r for r in (import_data, export_data) if isinstance(r, BaseException)]
             if failed:
                 _LOGGER.debug(
-                    "HEP monthly history for %s %s could not be fetched: %s",
-                    self.omm,
+                    "HEP monthly history for %s could not be fetched: %s",
                     period_key(month),
-                    failed[0],
+                    type(failed[0]).__name__,
                 )
                 continue
 
@@ -540,7 +612,10 @@ class HepAccountClient:
             json={"username": self.username, "password": self.password},
         )
         if data.get("Status") != 1:
-            raise RuntimeError(f"HEP account login failed: {data}")
+            # Never put the response into the message: it may hold account
+            # details, and the message can end up in the log.
+            status = data.get("Status") if isinstance(data, dict) else None
+            raise RuntimeError(f"HEP account login failed (status {status!r})")
         return data["Token"], int(data["Id"])
 
     async def get_balance(self, token: str, customer_id: int) -> dict[str, Any]:
