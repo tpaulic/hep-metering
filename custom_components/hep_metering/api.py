@@ -1,0 +1,764 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Any
+from urllib.parse import urlsplit
+
+import aiohttp
+
+from .const import (
+    ACCOUNT_BASE_URL,
+    ELEKTRA_BASE_URL,
+    METERING_API_URLS,
+    METERING_BASE_URL,
+)
+
+_LOGGER = logging.getLogger(__name__)
+_REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+
+
+def normalize_api_base_url(value: str) -> str:
+    """Normalize a configured API base URL."""
+    return value.strip().rstrip("/")
+
+
+METERING_API_HOST = "mjerenje.hep.hr"
+
+
+def is_trusted_metering_url(value: str) -> bool:
+    """Return True for an HTTPS URL on the HEP metering portal.
+
+    The metering login is sent to this URL, so a custom URL may only point
+    to the official portal (another API version), never to another host.
+    """
+    try:
+        parsed = urlsplit(normalize_api_base_url(value))
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and parsed.hostname == METERING_API_HOST
+        and port in (None, 443)
+        and not parsed.username
+        and not parsed.password
+    )
+
+
+def metering_api_version(base_url: str) -> str:
+    """Return the version segment from a known metering API URL."""
+    parts = normalize_api_base_url(base_url).split("/")
+    try:
+        api_index = len(parts) - 1 - parts[::-1].index("api")
+    except ValueError:
+        return "custom"
+    return parts[api_index - 1] if api_index > 0 else "custom"
+
+
+async def _request_json(
+    session: aiohttp.ClientSession,
+    method: str,
+    url: str,
+    *,
+    log_errors: bool = True,
+    **kwargs: Any,
+) -> Any:
+    """Request JSON and log actionable HTTP diagnostics."""
+    try:
+        async with session.request(
+            method,
+            url,
+            timeout=_REQUEST_TIMEOUT,
+            **kwargs,
+        ) as resp:
+            if resp.status >= 400:
+                response_text = (await resp.text()).replace("\n", " ")[:300]
+                log = _LOGGER.error if log_errors else _LOGGER.debug
+                log(
+                    "HEP API request failed: %s %s returned HTTP %s (%s); response=%r",
+                    method,
+                    url,
+                    resp.status,
+                    resp.reason,
+                    response_text,
+                )
+                resp.raise_for_status()
+
+            try:
+                return await resp.json()
+            except (aiohttp.ContentTypeError, ValueError):
+                response_text = (await resp.text()).replace("\n", " ")[:300]
+                log = _LOGGER.error if log_errors else _LOGGER.debug
+                log(
+                    "HEP API returned a non-JSON response: %s %s; "
+                    "content_type=%s response=%r",
+                    method,
+                    url,
+                    resp.headers.get("Content-Type"),
+                    response_text,
+                )
+                raise
+    except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as err:
+        log = _LOGGER.error if log_errors else _LOGGER.debug
+        log("HEP API request failed: %s %s: %s", method, url, err)
+        raise
+
+
+def parse_value(value: Any) -> float:
+    return float(str(value).replace(",", "."))
+
+
+def is_high_tariff(dt: datetime) -> bool:
+    # Croatia tariff approximation:
+    # Summer time: VT 08:00-22:00, NT 22:00-08:00
+    # Winter time: VT 07:00-21:00, NT 21:00-07:00
+    if 4 <= dt.month <= 9:
+        return 8 <= dt.hour < 22
+    return 7 <= dt.hour < 21
+
+
+def first_day_of_month(value: date) -> date:
+    return date(value.year, value.month, 1)
+
+
+def previous_month(value: date) -> date:
+    first_day = first_day_of_month(value)
+    return first_day - timedelta(days=1)
+
+
+def add_months(value: date, months: int) -> date:
+    """Return the first day of the month ``months`` away from ``value``."""
+    index = value.year * 12 + value.month - 1 + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def period_key(value: date) -> str:
+    return value.strftime("%Y-%m")
+
+
+def parse_period_from_datetime(value: Any) -> str | None:
+    if not value:
+        return None
+
+    try:
+        return datetime.fromisoformat(str(value)).strftime("%Y-%m")
+    except ValueError:
+        return None
+
+
+@dataclass
+class HepMeteringClient:
+    session: aiohttp.ClientSession
+    username: str
+    password: str
+    omm: str
+    base_url: str = METERING_BASE_URL
+    log_http_errors: bool = True
+
+    def __post_init__(self) -> None:
+        self.base_url = normalize_api_base_url(self.base_url)
+
+    @classmethod
+    async def detect_base_url(
+        cls,
+        session: aiohttp.ClientSession,
+        username: str,
+        password: str,
+        candidates: tuple[str, ...] = METERING_API_URLS,
+    ) -> tuple[str, str]:
+        """Find the first supported metering API endpoint."""
+        last_error: Exception | None = None
+
+        for candidate in candidates:
+            candidate = normalize_api_base_url(candidate)
+            client = cls(session, username, password, "", candidate, False)
+            try:
+                await client.login()
+            except aiohttp.ClientResponseError as err:
+                if err.status in (401, 403):
+                    # The endpoint exists; credentials were rejected.
+                    raise
+                last_error = err
+                _LOGGER.debug(
+                    "HEP Metering API candidate %s is unavailable (HTTP %s)",
+                    candidate,
+                    err.status,
+                )
+            except (
+                aiohttp.ClientError,
+                asyncio.TimeoutError,
+                TypeError,
+                ValueError,
+            ) as err:
+                last_error = err
+                _LOGGER.debug(
+                    "HEP Metering API candidate %s could not be used: %s",
+                    candidate,
+                    err,
+                )
+            else:
+                version = metering_api_version(candidate)
+                _LOGGER.info("Detected HEP Metering API %s at %s", version, candidate)
+                return candidate, version
+
+        raise RuntimeError(
+            "No supported HEP Metering API endpoint found"
+        ) from last_error
+
+    async def login(self) -> list[dict[str, Any]]:
+        data = await _request_json(
+            self.session,
+            "POST",
+            f"{self.base_url}/user/login",
+            log_errors=self.log_http_errors,
+            json={"Username": self.username, "Password": self.password, "Token": ""},
+        )
+        if not isinstance(data, list):
+            raise TypeError("Unexpected HEP Metering login response")
+        return data
+
+    async def fetch_omm_list(self) -> list[dict[str, Any]]:
+        login_data = await self.login()
+        omm_list: list[dict[str, Any]] = []
+
+        for account in login_data:
+            account_name = account.get("Naziv")
+            account_oib = account.get("Oib")
+
+            for item in account.get("OmmList", []):
+                omm_code = item.get("Sifra")
+                if not omm_code:
+                    continue
+
+                omm_list.append(
+                    {
+                        "sifra": omm_code,
+                        "adresa": item.get("Adresa"),
+                        "oib": item.get("Oib") or account_oib,
+                        "naziv": account_name,
+                        "potrosac": item.get("Potrosac"),
+                        "proizvodjac": item.get("Proizvodjac"),
+                        "obracun": item.get("Obracun"),
+                        "mjesec_od": item.get("MjesecOd"),
+                        "mjesec_do": item.get("MjesecDo"),
+                    }
+                )
+
+        return omm_list
+
+    async def get_month_data(
+        self, direction: str, target_date: date, *, log_errors: bool | None = None
+    ) -> list[dict[str, Any]]:
+        month = target_date.strftime("%m.%Y")
+        url = f"{self.base_url}/data/omm/{self.omm}/krivulja/mjesec/{month}/smjer/{direction}"
+        data = await _request_json(
+            self.session,
+            "POST",
+            url,
+            log_errors=self.log_http_errors if log_errors is None else log_errors,
+        )
+        if not isinstance(data, list):
+            raise TypeError("Unexpected HEP Metering data response")
+        return data
+
+    @staticmethod
+    def group_by_day(items: list[dict[str, Any]]) -> dict[date, dict[str, float | int]]:
+        result: dict[date, dict[str, float | int]] = defaultdict(
+            lambda: {
+                "kwh": 0.0,
+                "vt_kwh": 0.0,
+                "nt_kwh": 0.0,
+                "records": 0,
+                "nonzero_records": 0,
+            }
+        )
+        for item in items:
+            if item.get("Status") != "0":
+                continue
+            dt = datetime.fromisoformat(item["Datum"])
+            d = dt.date()
+            power_kw = parse_value(item["Value"])
+            energy_kwh = power_kw * 0.25
+            result[d]["kwh"] = float(result[d]["kwh"]) + energy_kwh
+            if is_high_tariff(dt):
+                result[d]["vt_kwh"] = float(result[d]["vt_kwh"]) + energy_kwh
+            else:
+                result[d]["nt_kwh"] = float(result[d]["nt_kwh"]) + energy_kwh
+            result[d]["records"] = int(result[d]["records"]) + 1
+            if power_kw > 0:
+                result[d]["nonzero_records"] = int(result[d]["nonzero_records"]) + 1
+        return result
+
+    @staticmethod
+    def merge_day_groups(
+        *groups: dict[date, dict[str, float | int]],
+    ) -> dict[date, dict[str, float | int]]:
+        merged: dict[date, dict[str, float | int]] = {}
+        for group in groups:
+            merged.update(group)
+        return merged
+
+    @staticmethod
+    def sum_month(items: list[dict[str, Any]], today: date) -> dict[str, float | int]:
+        total = vt = nt = 0.0
+        records = nonzero = 0
+        for item in items:
+            if item.get("Status") != "0":
+                continue
+            dt = datetime.fromisoformat(item["Datum"])
+            if dt.date() >= today:
+                continue
+            power_kw = parse_value(item["Value"])
+            energy_kwh = power_kw * 0.25
+            total += energy_kwh
+            if is_high_tariff(dt):
+                vt += energy_kwh
+            else:
+                nt += energy_kwh
+            records += 1
+            if power_kw > 0:
+                nonzero += 1
+        return {
+            "kwh": round(total, 3),
+            "vt_kwh": round(vt, 3),
+            "nt_kwh": round(nt, 3),
+            "records": records,
+            "nonzero_records": nonzero,
+        }
+
+    @staticmethod
+    def complete_or_nearly_complete_days(
+        import_days: dict[date, dict[str, float | int]],
+        export_days: dict[date, dict[str, float | int]],
+        today: date,
+    ) -> list[date]:
+        candidate_days = [
+            d for d in set(import_days.keys()) & set(export_days.keys()) if d < today
+        ]
+
+        valid_days = [
+            d
+            for d in candidate_days
+            if int(import_days[d]["records"]) >= 92
+            and int(export_days[d]["records"]) >= 92
+        ]
+
+        if valid_days:
+            return valid_days
+
+        return candidate_days
+
+    async def fetch_monthly_totals(
+        self, months: list[date], max_concurrency: int = 4
+    ) -> dict[str, dict[str, float | int]]:
+        """Fetch import/export VT/NT totals for complete past months.
+
+        Returns a mapping of ``YYYY-MM`` to monthly totals. A month for which
+        HEP has no data (HTTP 400, e.g. before the metering point existed) is
+        returned with ``records`` set to 0. A month that fails for any other
+        reason is left out, so the caller can retry it later.
+        """
+        if not months:
+            return {}
+
+        await self.login()
+        today = date.today()
+        semaphore = asyncio.Semaphore(max_concurrency)
+
+        async def _get(direction: str, month: date) -> list[dict[str, Any]]:
+            async with semaphore:
+                try:
+                    return await self.get_month_data(
+                        direction, month, log_errors=False
+                    )
+                except aiohttp.ClientResponseError as err:
+                    if err.status == 400:
+                        return []
+                    raise
+
+        month_starts = [first_day_of_month(month) for month in months]
+        responses = await asyncio.gather(
+            *(
+                _get(direction, month)
+                for month in month_starts
+                for direction in ("P", "R")
+            ),
+            return_exceptions=True,
+        )
+
+        result: dict[str, dict[str, float | int]] = {}
+        for index, month in enumerate(month_starts):
+            import_data = responses[index * 2]
+            export_data = responses[index * 2 + 1]
+            failed = [r for r in (import_data, export_data) if isinstance(r, BaseException)]
+            if failed:
+                _LOGGER.debug(
+                    "HEP monthly history for %s %s could not be fetched: %s",
+                    self.omm,
+                    period_key(month),
+                    failed[0],
+                )
+                continue
+
+            import_month = self.sum_month(import_data, today)
+            export_month = self.sum_month(export_data, today)
+            result[period_key(month)] = {
+                "import_vt_kwh": import_month["vt_kwh"],
+                "import_nt_kwh": import_month["nt_kwh"],
+                "export_vt_kwh": export_month["vt_kwh"],
+                "export_nt_kwh": export_month["nt_kwh"],
+                "records": min(
+                    int(import_month["records"]), int(export_month["records"])
+                ),
+            }
+        return result
+
+    async def fetch(self) -> dict[str, Any]:
+        await self.login()
+
+        today = date.today()
+        current_month_date = first_day_of_month(today)
+        previous_month_date = first_day_of_month(previous_month(today))
+
+        (
+            current_import_data,
+            current_export_data,
+            previous_import_data,
+            previous_export_data,
+        ) = await asyncio.gather(
+            self.get_month_data("P", current_month_date),
+            self.get_month_data("R", current_month_date),
+            self.get_month_data("P", previous_month_date),
+            self.get_month_data("R", previous_month_date),
+        )
+
+        current_import_days = self.group_by_day(current_import_data)
+        current_export_days = self.group_by_day(current_export_data)
+        previous_import_days = self.group_by_day(previous_import_data)
+        previous_export_days = self.group_by_day(previous_export_data)
+
+        import_days = self.merge_day_groups(previous_import_days, current_import_days)
+        export_days = self.merge_day_groups(previous_export_days, current_export_days)
+
+        valid_days = self.complete_or_nearly_complete_days(
+            import_days, export_days, today
+        )
+        if not valid_days:
+            raise RuntimeError("No HEP metering data found")
+
+        last_day = max(valid_days)
+        imp_day = import_days[last_day]
+        exp_day = export_days[last_day]
+
+        current_valid_days = self.complete_or_nearly_complete_days(
+            current_import_days,
+            current_export_days,
+            today,
+        )
+
+        current_import_month = self.sum_month(current_import_data, today)
+        current_export_month = self.sum_month(current_export_data, today)
+        previous_import_month = self.sum_month(previous_import_data, today)
+        previous_export_month = self.sum_month(previous_export_data, today)
+
+        completed_current_days_count = len(current_valid_days)
+        import_month_kwh = float(current_import_month["kwh"])
+        export_month_kwh = float(current_export_month["kwh"])
+        previous_import_month_kwh = float(previous_import_month["kwh"])
+        previous_export_month_kwh = float(previous_export_month["kwh"])
+
+        complete_day = int(imp_day["records"]) == 96 and int(exp_day["records"]) == 96
+
+        return {
+            "date": last_day.isoformat(),
+            "import_kwh": round(float(imp_day["kwh"]), 3),
+            "import_vt_kwh": round(float(imp_day["vt_kwh"]), 3),
+            "import_nt_kwh": round(float(imp_day["nt_kwh"]), 3),
+            "export_kwh": round(float(exp_day["kwh"]), 3),
+            "export_vt_kwh": round(float(exp_day["vt_kwh"]), 3),
+            "export_nt_kwh": round(float(exp_day["nt_kwh"]), 3),
+            "net_kwh": round(float(imp_day["kwh"]) - float(exp_day["kwh"]), 3),
+            "import_month_kwh": import_month_kwh,
+            "import_month_vt_kwh": current_import_month["vt_kwh"],
+            "import_month_nt_kwh": current_import_month["nt_kwh"],
+            "export_month_kwh": export_month_kwh,
+            "export_month_vt_kwh": current_export_month["vt_kwh"],
+            "export_month_nt_kwh": current_export_month["nt_kwh"],
+            "net_month_kwh": round(import_month_kwh - export_month_kwh, 3),
+            "import_monthly_average": round(
+                import_month_kwh / completed_current_days_count, 2
+            )
+            if completed_current_days_count
+            else 0,
+            "export_monthly_average": round(
+                export_month_kwh / completed_current_days_count, 2
+            )
+            if completed_current_days_count
+            else 0,
+            "current_month_days_with_data": completed_current_days_count,
+            "import_records": imp_day["records"],
+            "export_records": exp_day["records"],
+            "import_nonzero_records": imp_day["nonzero_records"],
+            "export_nonzero_records": exp_day["nonzero_records"],
+            "import_month_records": current_import_month["records"],
+            "export_month_records": current_export_month["records"],
+            "import_month_nonzero_records": current_import_month["nonzero_records"],
+            "export_month_nonzero_records": current_export_month["nonzero_records"],
+            "previous_month_period": period_key(previous_month_date),
+            "previous_import_month_kwh": previous_import_month_kwh,
+            "previous_import_month_vt_kwh": previous_import_month["vt_kwh"],
+            "previous_import_month_nt_kwh": previous_import_month["nt_kwh"],
+            "previous_export_month_kwh": previous_export_month_kwh,
+            "previous_export_month_vt_kwh": previous_export_month["vt_kwh"],
+            "previous_export_month_nt_kwh": previous_export_month["nt_kwh"],
+            "previous_net_month_kwh": round(
+                previous_import_month_kwh - previous_export_month_kwh, 3
+            ),
+            "previous_import_month_records": previous_import_month["records"],
+            "previous_export_month_records": previous_export_month["records"],
+            "complete_day": complete_day,
+            "data_quality": "complete" if complete_day else "partial",
+            "last_update": datetime.now().isoformat(timespec="seconds"),
+        }
+
+
+@dataclass
+class HepAccountClient:
+    session: aiohttp.ClientSession
+    username: str
+    password: str
+
+    async def login(self) -> tuple[str, int]:
+        data = await _request_json(
+            self.session,
+            "POST",
+            f"{ACCOUNT_BASE_URL}/korisnik/prijava",
+            json={"username": self.username, "password": self.password},
+        )
+        if data.get("Status") != 1:
+            raise RuntimeError(f"HEP account login failed: {data}")
+        return data["Token"], int(data["Id"])
+
+    async def get_balance(self, token: str, customer_id: int) -> dict[str, Any]:
+        data = await _request_json(
+            self.session,
+            "GET",
+            f"{ACCOUNT_BASE_URL}/promet/{customer_id}",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"time": "0"},
+        )
+        if not isinstance(data, dict):
+            raise TypeError("Unexpected HEP account response")
+        return data
+
+    async def fetch(self) -> dict[str, Any]:
+        token, customer_id = await self.login()
+        data = await self.get_balance(token, customer_id)
+        total = data.get("Total", {})
+        bills = data.get("Racuni", [])
+        payments = data.get("Uplate", [])
+
+        bill_periods = [
+            period
+            for period in (
+                parse_period_from_datetime(item.get("Datum")) for item in bills
+            )
+            if period is not None
+        ]
+
+        last_account_period = max(bill_periods) if bill_periods else None
+        last_bill = next(
+            (x for x in bills if not x.get("Opis") and x.get("Iznos", 0) > 0), {}
+        )
+        last_surplus = next(
+            (x for x in bills if x.get("Opis") == "Višak proizvedene energije"), {}
+        )
+        last_payment = payments[0] if payments else {}
+
+        return {
+            "balance": round(float(total.get("Iznos", 0)), 2),
+            "label": total.get("Labela"),
+            "is_credit": total.get("DugPreplata") == 1.0,
+            "currency": total.get("Valuta", "€"),
+            "customer_id": total.get("KupacId", customer_id),
+            "account_last_billed_period": last_account_period,
+            "last_bill_amount": round(float(last_bill.get("Iznos", 0)), 2),
+            "last_bill_date": last_bill.get("Datum"),
+            "last_bill_due": last_bill.get("Dospijeva"),
+            "last_bill_status": last_bill.get("StatusText"),
+            "last_surplus_amount": round(float(last_surplus.get("Iznos", 0)), 2),
+            "last_surplus_date": last_surplus.get("Datum"),
+            "last_payment_amount": round(float(last_payment.get("Iznos", 0)), 2),
+            "last_payment_date": last_payment.get("Datum"),
+            "account_provider": "hepi",
+            "account_last_update": datetime.now().isoformat(timespec="seconds"),
+        }
+
+
+def _amount(value: Any) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+@dataclass
+class HepElektraAccountClient:
+    """Client for the HEP Elektra customer portal (mojracun.hep.hr/elektra).
+
+    The portal keeps the login in a cookie, so the session must have its own
+    cookie jar (see ``session.create_isolated_session``).
+    """
+
+    session: aiohttp.ClientSession
+    username: str
+    password: str
+    omm: str | None = None
+    base_url: str = ELEKTRA_BASE_URL
+
+    async def login(self) -> dict[str, Any]:
+        data = await _request_json(
+            self.session,
+            "POST",
+            f"{self.base_url}/korisnik/prijava",
+            json={"username": self.username, "password": self.password, "token": ""},
+        )
+        if not isinstance(data, dict) or not data.get("kupci"):
+            raise RuntimeError("HEP Elektra login returned no customers")
+        return data
+
+    async def get_promet(self, kupac_id: int) -> dict[str, Any]:
+        data = await _request_json(
+            self.session, "GET", f"{self.base_url}/promet/{kupac_id}"
+        )
+        if not isinstance(data, dict):
+            raise TypeError("Unexpected HEP Elektra promet response")
+        return data
+
+    async def get_cjenik(self) -> dict[str, Any]:
+        data = await _request_json(
+            self.session, "GET", f"{self.base_url}/obracun/cjenik"
+        )
+        if not isinstance(data, dict):
+            raise TypeError("Unexpected HEP Elektra cjenik response")
+        return data
+
+    @staticmethod
+    def select_kupac(kupci: list[dict[str, Any]], omm: str | None) -> dict[str, Any]:
+        """Pick the customer for this OMM, else the main one, else the first."""
+        if omm:
+            for kupac in kupci:
+                if any(str(value) == str(omm) for value in kupac.values()):
+                    return kupac
+        if len(kupci) == 1:
+            return kupci[0]
+        return next((k for k in kupci if k.get("master") == "Y"), kupci[0])
+
+    @staticmethod
+    def parse_promet(data: dict[str, Any]) -> dict[str, Any]:
+        """Turn an Elektra promet response into the integration's account data.
+
+        - ``saldo.iznos`` is an absolute amount; its ``opis`` says whether it
+          is a prepayment ("Preplata ...") or a debt ("Dug ...").
+        - Each bill row ("Račun") holds one net amount in ``duguje``: positive
+          when the bill is payable, negative when the surplus credit is larger.
+        - A bill row is dated with its due date, which falls in the month
+          after the billed period (the 10/2026 bill is due 21.11.2026).
+        """
+        saldo = data.get("saldo") or {}
+        saldo_amount = _amount(saldo.get("iznos"))
+        saldo_label = str(saldo.get("opis") or "").lower()
+        if "preplat" in saldo_label:
+            balance = abs(saldo_amount)
+        elif "dug" in saldo_label:
+            balance = -abs(saldo_amount)
+        else:
+            # Portal header: "SALDO ... (DUG +, PREPLATA -)".
+            balance = -saldo_amount
+
+        rows = sorted(
+            data.get("promet") or [],
+            key=lambda row: str(row.get("datum") or ""),
+            reverse=True,
+        )
+
+        def _opis(row: dict[str, Any]) -> str:
+            return str(row.get("opis") or "").lower()
+
+        bills = [r for r in rows if r.get("racun")]
+        surpluses = [
+            r
+            for r in rows
+            if not r.get("racun")
+            and _amount(r.get("potrazuje")) > 0
+            and ("višak" in _opis(r) or "visak" in _opis(r))
+        ]
+        payments = [
+            r
+            for r in rows
+            if not r.get("racun")
+            and _amount(r.get("potrazuje")) > 0
+            and r not in surpluses
+        ]
+
+        def _billed_period(row: dict[str, Any]) -> str | None:
+            due_period = parse_period_from_datetime(row.get("datum"))
+            if due_period is None:
+                return None
+            year, month = (int(part) for part in due_period.split("-"))
+            return period_key(add_months(date(year, month, 1), -1))
+
+        bill_periods = [p for p in (_billed_period(r) for r in bills) if p]
+        last_bill = bills[0] if bills else {}
+        last_surplus = surpluses[0] if surpluses else {}
+        last_payment = payments[0] if payments else {}
+
+        return {
+            "balance": round(balance, 2),
+            "label": saldo.get("opis"),
+            "is_credit": balance > 0,
+            "currency": "€",
+            "account_bill_is_net": True,
+            "account_last_billed_period": max(bill_periods) if bill_periods else None,
+            "last_bill_amount": round(_amount(last_bill.get("duguje")), 2),
+            "last_bill_period": _billed_period(last_bill) if last_bill else None,
+            "last_bill_date": last_bill.get("datum"),
+            "last_bill_due": last_bill.get("dospijeva") or last_bill.get("datum"),
+            "last_bill_status": last_bill.get("statusText"),
+            "last_surplus_amount": round(_amount(last_surplus.get("potrazuje")), 2),
+            "last_surplus_date": last_surplus.get("datum"),
+            "last_payment_amount": round(_amount(last_payment.get("potrazuje")), 2),
+            "last_payment_date": last_payment.get("datum"),
+            # Kept to verify the bill/payment detection against the portal.
+            "account_recent_transactions": [
+                {
+                    "datum": r.get("datum"),
+                    "opis": r.get("opis"),
+                    "duguje": r.get("duguje"),
+                    "potrazuje": r.get("potrazuje"),
+                    "racun": bool(r.get("racun")),
+                    "status": r.get("statusText"),
+                }
+                for r in rows[:8]
+            ],
+        }
+
+    async def fetch(self) -> dict[str, Any]:
+        korisnik = await self.login()
+        kupac = self.select_kupac(korisnik["kupci"], self.omm)
+        kupac_id = int(kupac["kupacId"])
+        data = self.parse_promet(await self.get_promet(kupac_id))
+        data.update(
+            {
+                "account_provider": "elektra",
+                "customer_id": kupac_id,
+                "account_tariff_model": kupac.get("tarifniModel"),
+                "account_supply_address": kupac.get("pogAdresa"),
+                "account_last_update": datetime.now().isoformat(timespec="seconds"),
+            }
+        )
+        return data

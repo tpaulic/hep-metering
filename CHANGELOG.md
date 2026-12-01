@@ -1,0 +1,259 @@
+# Changelog
+
+## 1.3.0 - 2026-12-01
+
+### Security
+
+* A custom metering API URL is only accepted on `https://mjerenje.hep.hr`.
+  The metering login is sent to that URL, so it can no longer be pointed at
+  another server or at plain HTTP. A previously saved URL on another host is
+  ignored.
+* The OIB and customer name are no longer stored in the config entry; they
+  are removed from existing entries on start-up.
+* The attributes of HEP Debug, and the customer ID, label and transactions of
+  HEP Account Balance, are no longer written to the history database.
+* The GitHub Actions workflow runs with read-only permissions.
+
+### Added
+
+* Hassfest and HACS validation workflows and Dependabot updates for GitHub
+  Actions.
+
+### Changed
+
+* `manifest.json` follows the Home Assistant manifest format (sorted keys,
+  `integration_type`, no `icon` key).
+* README and documentation explain how the integration uses the HEP portals
+  and that HEP names are used only to describe compatibility.
+
+### Removed
+
+* Unused and outdated screenshots and the duplicate `docs/images/icon.png`.
+
+---
+
+## 1.2.0 - 2026-12-01
+
+### Added
+
+* Croatian translation of the setup, options and re-authentication dialogs
+  (`translations/hr.json`). Home Assistant uses it when its language is set to
+  Croatian.
+* Croatian documentation in `docs/hr/`, with a language switch on every page.
+
+---
+
+## 1.1.1 - 2026-12-01
+
+### Changed
+
+* New project logo (meter dial with an energy bolt) for the integration icon,
+  README banner and GitHub social preview. It replaces the previous icon,
+  which was based on HEP's logo. The source is `docs/images/logo.svg`.
+
+---
+
+## 1.1.0 - 2026-12-01
+
+### Added
+
+* HEP Required One-Time Payment sensor: the smallest single payment that keeps
+  the balance above zero until spring, on top of any planned monthly payment.
+  Pay it before the forecast `depletion_date`. Also available as the
+  `required_one_time_payment` attribute of all prepayment forecast entities.
+
+---
+
+## 1.0.2 - 2026-12-01
+
+### Added
+
+* Integration icon in `custom_components/hep_metering/brand/` (256 and 512 px).
+  Home Assistant shows it on the integrations page and in the setup dialog.
+
+### Removed
+
+* Unused `custom_components/hep_metering/icon.png`.
+
+---
+
+## 1.0.1 - 2026-12-01
+
+### Fixed
+
+* HEP Prepayment Runway was unknown when the balance stays above zero but the
+  forecast covers fewer than 12 months (`partial_history`). It now shows the
+  number of months the forecast covers.
+
+---
+
+## 1.0.0 - 2026-12-01
+
+First public release.
+
+### Features
+
+* Smart meter data from mjerenje.hep.hr: import and export for the last
+  complete day and the current month, VT/NT split, net energy and monthly
+  averages; automatic discovery of metering points (OMM) and API version.
+* Several metering points, each as its own device.
+* Account data from mojracun.hep.hr for both customer portals, HEPI and HEP
+  Elektra: balance, last bill, surplus credit and payment.
+* Estimated bill for the current month with a full breakdown, surplus credit,
+  month result and projected account balance, using HEPI Bijeli or the HEP
+  Elektra tariff model (Plavi, Bijeli, Crveni) from Elektra's public price
+  list.
+* Prepayment forecast until spring with planned monthly payments and the
+  required monthly payment.
+* Billing status and validation of the model against the real HEP bill.
+
+### Added
+
+* Re-authentication: when HEP rejects a stored login, Home Assistant asks for
+  the new password instead of failing the entry. A rejected mojracun.hep.hr
+  login now also starts re-authentication.
+* Options → HEP Metering login to change the mjerenje.hep.hr username or
+  password. Changing to an account without the entry's metering point is
+  refused.
+* Complete documentation in `docs/`: installation, configuration, entity
+  reference, calculations, dashboard examples and troubleshooting, plus a
+  Croatian README.
+* CONTRIBUTING.md, SECURITY.md and GitHub issue templates.
+
+### Changed
+
+* The README lists the entities of each part of the integration instead of
+  screenshots.
+
+---
+
+## Development history
+
+The versions below were development releases before the public release.
+
+## 0.2.1 - 2026-11-30
+
+### Added
+
+* Added planned monthly payments to the prepayment forecast (Configure →
+  Prepayment forecast) and a HEP Required Monthly Payment sensor with the
+  smallest monthly payment that keeps the balance above zero until spring.
+
+---
+
+## 0.2.0 - 2026-11-30
+
+### Added
+
+* Added prepayment forecast: HEP Forecast Balance At Spring, HEP Prepayment Runway
+  and HEP Prepayment Sufficient (binary sensor). It walks the balance forward
+  month by month using the same months of the previous year and shows whether
+  the prepayment lasts until production again exceeds consumption.
+* Added monthly history fetch (last 12 months) to the metering client, cached in
+  the coordinator.
+* Added HEP Elektra customer portal (mojracun.hep.hr/elektra) support: balance,
+  bills and payments, and Elektra tariffs (Plavi/Bijeli/Crveni) from the public
+  price list, with 80 % surplus price and whole-month netting for Plavi.
+* Added options menu to set or change the HEP customer portal account (HEPI or
+  Elektra).
+* Added automatic metering API version detection (v1.2, v1.1, v1) and an
+  advanced option to override the API URL.
+* Added HEP Billing Status and HEP Billing Validation sensors, and financial
+  breakdown diagnostics.
+* Added HEP Debug and HEP Financial Debug diagnostic sensors.
+* Added previous month financial projection and last billed period detection
+  from HEP Account.
+* Added a tariff model (HEPI Bijeli 2026) separate from the calculations.
+* Added pytest test suite with bill fixtures and a GitHub Actions workflow.
+* Added OMM auto-discovery after successful metering portal login.
+* Added OMM dropdown selection in Config Flow.
+* Added OMM address, OIB and customer metadata to Config Entry data.
+* Added Home Assistant device grouping per OMM.
+* Added HACS metadata file (`hacs.json`).
+* Added integration branding assets and icon.
+* Added README screenshots for dashboard, device view and configuration flow.
+
+### Changed
+
+* Updated the default metering API to v1.1.
+* Projected balance now includes the unbilled previous month until the next HEP
+  bill is issued.
+* Removed manual OMM entry from the initial Config Flow step.
+* Config Flow now uses a multi-step setup: credentials first, OMM selection second.
+* Updated documentation URL in manifest.
+* Improved README documentation.
+* Improved Home Assistant entity categorization.
+* Moved technical update and date sensors to Diagnostics.
+
+### Fixed
+
+* Fixed config entries with different HEP accounts overwriting each other's
+  metering portal login: each entry now uses its own cookie jar instead of
+  Home Assistant's shared one. This caused requests to run as the wrong user
+  and HTTP 400 "Mjerno mjesto ne sadrži podatke" errors.
+* Fixed state class for daily and monthly energy sensors.
+* Fixed OMM selection workflow.
+* Fixed integration setup for multiple Config Entries.
+* Fixed device grouping for OMM-based entities.
+
+---
+
+## 0.1.5
+
+### Added
+
+* Added master sensor `sensor.hep_last_complete_day`
+* Added full compatibility with existing command_line implementation
+* Added all meter attributes to `sensor.hep_last_complete_day`
+* Added VT/NT daily and monthly attributes
+* Added monthly average attributes
+* Added records and non-zero records attributes
+* Added complete day status attribute
+* Added last update attribute
+
+### Improved
+
+* Improved compatibility with existing Home Assistant dashboards
+* Improved migration path from command_line sensors to HACS integration
+
+### Fixed
+
+* Removed hardcoded OMM examples
+* Removed user-specific example values
+* Fixed missing compatibility layer for dashboard templates
+
+---
+
+## 0.1.2
+
+### Added
+
+* Monthly average sensors
+* Account balance sensors
+* Surplus credit sensors
+* Fixed fees sensor
+
+### Improved
+
+* Coordinator startup handling
+
+### Changed
+
+* Removed hardcoded OMM value from Config Flow
+* Prepared integration for public HACS release
+
+---
+
+## 0.1.0
+
+### Initial Release
+
+* mjerenje.hep.hr integration
+* mojracun.hep.hr integration
+* Config Flow support
+* OMM configuration
+* Import / Export calculation
+* VT / NT tariff calculation
+* Monthly totals
+* Account balance integration
+* Monthly financial projection

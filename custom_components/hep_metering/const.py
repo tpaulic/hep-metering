@@ -1,0 +1,60 @@
+DOMAIN = "hep_metering"
+
+CONF_METERING_USERNAME = "metering_username"
+CONF_METERING_PASSWORD = "metering_password"
+CONF_OMM = "omm"
+CONF_OMM_ADDRESS = "omm_address"
+CONF_OMM_IS_CONSUMER = "omm_is_consumer"
+CONF_OMM_IS_PRODUCER = "omm_is_producer"
+CONF_ACCOUNT_USERNAME = "account_username"
+CONF_ACCOUNT_PASSWORD = "account_password"
+CONF_ACCOUNT_PROVIDER = "account_provider"
+CONF_PLANNED_MONTHLY_PAYMENT = "planned_monthly_payment"
+
+ACCOUNT_PROVIDER_HEPI = "hepi"
+ACCOUNT_PROVIDER_ELEKTRA = "elektra"
+ACCOUNT_PROVIDERS = (ACCOUNT_PROVIDER_HEPI, ACCOUNT_PROVIDER_ELEKTRA)
+
+CONF_METERING_API_URL = "metering_api_url"
+CONF_METERING_API_VERSION = "metering_api_version"
+CONF_CUSTOM_METERING_API_URL = "custom_metering_api_url"
+
+METERING_API_ROOT = "https://mjerenje.hep.hr/mjerenja"
+DEFAULT_METERING_API_VERSION = "v1.1"
+METERING_API_VERSIONS = ("v1.2", "v1.1", "v1")
+METERING_API_URLS = tuple(
+    f"{METERING_API_ROOT}/{version}/api" for version in METERING_API_VERSIONS
+)
+METERING_BASE_URL = f"{METERING_API_ROOT}/{DEFAULT_METERING_API_VERSION}/api"
+ACCOUNT_BASE_URL = "https://mojracun.hep.hr/hepi/api"
+ELEKTRA_BASE_URL = "https://mojracun.hep.hr/elektra/v1/api"
+
+# HEPI bijeli / E-K-N-BIJ1 prices parsed from the latest HEP bill.
+# Values are EUR/kWh unless noted otherwise.
+
+# Energy supply prices
+DEFAULT_IMPORT_VT_PRICE = 0.077751
+DEFAULT_IMPORT_NT_PRICE = 0.047688
+
+# Surplus energy credit prices
+DEFAULT_EXPORT_VT_PRICE = 0.077751
+DEFAULT_EXPORT_NT_PRICE = 0.047688
+
+# Network charges
+DEFAULT_DISTRIBUTION_VT_PRICE = 0.044446
+DEFAULT_DISTRIBUTION_NT_PRICE = 0.020514
+DEFAULT_TRANSMISSION_VT_PRICE = 0.021256
+DEFAULT_TRANSMISSION_NT_PRICE = 0.008175
+DEFAULT_METERING_MONTHLY_FEE = 1.983
+
+# Other supply charges
+DEFAULT_RENEWABLE_FEE = 0.013239
+DEFAULT_SOLIDARITY_FEE = 0.003982
+DEFAULT_SUPPLY_MONTHLY_FEE = 0.982
+DEFAULT_SOLIDARITY_DISCOUNT_ENABLED = True
+
+# Tax
+DEFAULT_VAT_RATE = 0.13
+
+# Backward-compatible alias. This is no longer used as the main calculation model.
+DEFAULT_FIXED_FEES = DEFAULT_METERING_MONTHLY_FEE + DEFAULT_SUPPLY_MONTHLY_FEE

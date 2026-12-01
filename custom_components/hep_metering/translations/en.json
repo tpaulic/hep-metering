@@ -1,0 +1,104 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HEP Metering & Account",
+        "description": "Enter credentials for mjerenje.hep.hr and optionally for your HEP customer portal on mojracun.hep.hr: HEPI (market supply) or HEP Elektra (regulated supply, e.g. Kućanstvo Plavi/Bijeli).",
+        "data": {
+          "metering_username": "HEP Metering username",
+          "metering_password": "HEP Metering password",
+          "account_provider": "HEP customer portal (hepi or elektra)",
+          "account_username": "HEP Account username (optional)",
+          "account_password": "HEP Account password (optional)"
+        }
+      },
+      "omm": {
+        "title": "Select OMM",
+        "description": "Select the metering point you want to add to Home Assistant.",
+        "data": {
+          "omm": "OMM / Metering point"
+        }
+      },
+      "reauth_confirm": {
+        "title": "HEP login rejected",
+        "description": "HEP rejected the stored login for {title}. Enter the new password. Leave a password empty to keep the stored one, e.g. when only the mojracun.hep.hr password changed.",
+        "data": {
+          "metering_username": "HEP Metering username",
+          "metering_password": "HEP Metering password",
+          "account_password": "HEP customer portal password"
+        }
+      }
+    },
+    "error": {
+      "auth_failed": "Authentication failed. Please check your username and password.",
+      "cannot_connect": "Could not connect to HEP service.",
+      "no_omm_found": "No OMM / metering points found for this account.",
+      "unknown": "Unexpected error.",
+      "account_auth_failed": "HEP customer portal login failed. Check the portal (HEPI or Elektra), username and password.",
+      "account_cannot_connect": "Could not connect to the HEP customer portal.",
+      "missing_credentials": "Enter both username and password.",
+      "omm_not_on_account": "This metering point (OMM) is not on that HEP Metering account."
+    },
+    "abort": {
+      "already_configured": "This OMM is already configured.",
+      "reauth_successful": "The login was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HEP Metering options",
+        "menu_options": {
+          "metering": "HEP Metering login (mjerenje.hep.hr)",
+          "account": "HEP customer portal account",
+          "forecast": "Prepayment forecast",
+          "api": "Advanced API settings"
+        }
+      },
+      "metering": {
+        "title": "HEP Metering login",
+        "description": "Change the mjerenje.hep.hr login, for example after a password change. Leave a password empty to keep the stored one.",
+        "data": {
+          "metering_username": "Username",
+          "metering_password": "Password",
+          "account_password": "HEP customer portal password (optional)"
+        }
+      },
+      "account": {
+        "title": "HEP customer portal account",
+        "description": "Select the portal that sends your bills: hepi (mojracun.hep.hr/hepi) or elektra (mojracun.hep.hr/elektra). Leave the password empty to keep the stored one. Select none to remove the account.",
+        "data": {
+          "account_provider": "Portal",
+          "account_username": "Username",
+          "account_password": "Password"
+        }
+      },
+      "forecast": {
+        "title": "Prepayment forecast",
+        "description": "Amount you plan to pay to HEP every month (e.g. a standing order). It is added to the forecast balance from next month on. Use 0 for no planned payments.",
+        "data": {
+          "planned_monthly_payment": "Planned monthly payment (€)"
+        }
+      },
+      "api": {
+        "title": "Advanced API settings",
+        "description": "The detected HEP Metering API is {detected_version} ({detected_url}). Leave the custom URL empty to use automatic detection (v1.2, v1.1, then v1). Only set this when testing or troubleshooting a HEP API change. Only HTTPS addresses on mjerenje.hep.hr are accepted.",
+        "data": {
+          "custom_metering_api_url": "Custom HEP Metering API base URL (advanced)"
+        }
+      }
+    },
+    "error": {
+      "auth_failed": "Authentication failed. Please check the configured HEP Metering credentials.",
+      "invalid_api_url": "The API URL could not be reached or did not return a valid HEP Metering response.",
+      "account_auth_failed": "HEP customer portal login failed. Check the portal, username and password.",
+      "account_cannot_connect": "Could not connect to the HEP customer portal.",
+      "account_missing_credentials": "Enter both username and password.",
+      "cannot_connect": "Could not connect to HEP service.",
+      "unknown": "Unexpected error.",
+      "missing_credentials": "Enter both username and password.",
+      "omm_not_on_account": "This metering point (OMM) is not on that HEP Metering account.",
+      "untrusted_api_url": "Only an HTTPS address on mjerenje.hep.hr is allowed, because the HEP Metering login is sent to it."
+    }
+  }
+}

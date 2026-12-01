@@ -1,0 +1,104 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HEP Metering & Account",
+        "description": "Unesite prijavu za mjerenje.hep.hr i, po želji, za svoj HEP korisnički portal na mojracun.hep.hr: HEPI (tržišna opskrba) ili HEP Elektra (univerzalna usluga, npr. Kućanstvo Plavi/Bijeli).",
+        "data": {
+          "metering_username": "Korisničko ime za HEP mjerenje",
+          "metering_password": "Lozinka za HEP mjerenje",
+          "account_provider": "HEP korisnički portal (hepi ili elektra)",
+          "account_username": "Korisničko ime za HEP račun (neobavezno)",
+          "account_password": "Lozinka za HEP račun (neobavezno)"
+        }
+      },
+      "omm": {
+        "title": "Odabir OMM-a",
+        "description": "Odaberite obračunsko mjerno mjesto koje želite dodati u Home Assistant.",
+        "data": {
+          "omm": "OMM / obračunsko mjerno mjesto"
+        }
+      },
+      "reauth_confirm": {
+        "title": "HEP je odbio prijavu",
+        "description": "HEP je odbio spremljenu prijavu za {title}. Unesite novu lozinku. Lozinku koja se nije mijenjala ostavite praznom, npr. ako je promijenjena samo lozinka za mojracun.hep.hr.",
+        "data": {
+          "metering_username": "Korisničko ime za HEP mjerenje",
+          "metering_password": "Lozinka za HEP mjerenje",
+          "account_password": "Lozinka za HEP korisnički portal"
+        }
+      }
+    },
+    "error": {
+      "auth_failed": "Prijava nije uspjela. Provjerite korisničko ime i lozinku.",
+      "cannot_connect": "Nije moguće spojiti se na HEP.",
+      "no_omm_found": "Na ovom računu nema obračunskih mjernih mjesta (OMM).",
+      "unknown": "Neočekivana greška.",
+      "account_auth_failed": "Prijava na HEP korisnički portal nije uspjela. Provjerite portal (HEPI ili Elektra), korisničko ime i lozinku.",
+      "account_cannot_connect": "Nije moguće spojiti se na HEP korisnički portal.",
+      "missing_credentials": "Unesite korisničko ime i lozinku.",
+      "omm_not_on_account": "Ovo mjerno mjesto (OMM) nije na tom računu za HEP mjerenje."
+    },
+    "abort": {
+      "already_configured": "Ovaj OMM je već dodan.",
+      "reauth_successful": "Prijava je ažurirana."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Postavke HEP integracije",
+        "menu_options": {
+          "metering": "Prijava za HEP mjerenje (mjerenje.hep.hr)",
+          "account": "HEP korisnički portal",
+          "forecast": "Prognoza preplate",
+          "api": "Napredne API postavke"
+        }
+      },
+      "metering": {
+        "title": "Prijava za HEP mjerenje",
+        "description": "Promijenite prijavu za mjerenje.hep.hr, npr. nakon promjene lozinke. Lozinku ostavite praznom da zadržite spremljenu.",
+        "data": {
+          "metering_username": "Korisničko ime",
+          "metering_password": "Lozinka",
+          "account_password": "Lozinka za HEP korisnički portal (neobavezno)"
+        }
+      },
+      "account": {
+        "title": "HEP korisnički portal",
+        "description": "Odaberite portal koji vam šalje račune: hepi (mojracun.hep.hr/hepi) ili elektra (mojracun.hep.hr/elektra). Lozinku ostavite praznom da zadržite spremljenu. Odaberite none za uklanjanje računa.",
+        "data": {
+          "account_provider": "Portal",
+          "account_username": "Korisničko ime",
+          "account_password": "Lozinka"
+        }
+      },
+      "forecast": {
+        "title": "Prognoza preplate",
+        "description": "Iznos koji planirate svaki mjesec uplaćivati HEP-u (npr. trajni nalog). Dodaje se prognoziranom stanju od idućeg mjeseca. Upišite 0 ako nema planiranih uplata.",
+        "data": {
+          "planned_monthly_payment": "Planirana mjesečna uplata (€)"
+        }
+      },
+      "api": {
+        "title": "Napredne API postavke",
+        "description": "Prepoznati HEP Metering API je {detected_version} ({detected_url}). Ostavite vlastiti URL praznim za automatsko prepoznavanje (v1.2, v1.1, zatim v1). Postavite ga samo za testiranje ili otklanjanje problema nakon promjene HEP API-ja. Prihvaćaju se samo HTTPS adrese na mjerenje.hep.hr.",
+        "data": {
+          "custom_metering_api_url": "Vlastiti osnovni URL HEP Metering API-ja (napredno)"
+        }
+      }
+    },
+    "error": {
+      "auth_failed": "Prijava nije uspjela. Provjerite spremljenu prijavu za HEP mjerenje.",
+      "invalid_api_url": "API URL nije dostupan ili nije vratio ispravan HEP Metering odgovor.",
+      "account_auth_failed": "Prijava na HEP korisnički portal nije uspjela. Provjerite portal, korisničko ime i lozinku.",
+      "account_cannot_connect": "Nije moguće spojiti se na HEP korisnički portal.",
+      "account_missing_credentials": "Unesite korisničko ime i lozinku.",
+      "cannot_connect": "Nije moguće spojiti se na HEP.",
+      "unknown": "Neočekivana greška.",
+      "missing_credentials": "Unesite korisničko ime i lozinku.",
+      "omm_not_on_account": "Ovo mjerno mjesto (OMM) nije na tom računu za HEP mjerenje.",
+      "untrusted_api_url": "Dopuštena je samo HTTPS adresa na mjerenje.hep.hr, jer se na nju šalje prijava za HEP mjerenje."
+    }
+  }
+}

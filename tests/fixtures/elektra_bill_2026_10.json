@@ -1,0 +1,22 @@
+{
+  "period": "2026-10",
+  "supplier": "HEP Elektra",
+  "tariff_model": "Kućanstvo Plavi",
+  "note": "Register readings from the 10/2026 HEP Elektra bill (no personal data).",
+  "input": {
+    "import_vt_kwh": 203.97,
+    "import_nt_kwh": 95.71,
+    "export_vt_kwh": 374.48,
+    "export_nt_kwh": 0.29
+  },
+  "actual_hep_bill": {
+    "surplus_kwh": 75,
+    "surplus_price": 0.073059,
+    "export_credit": 5.48,
+    "fixed_fees": 2.96,
+    "vat": 0.38,
+    "bill_total": 3.34,
+    "net_result": 2.14,
+    "prepayment_before_bill": 288.70
+  }
+}

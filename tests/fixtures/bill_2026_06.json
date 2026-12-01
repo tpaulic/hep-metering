@@ -1,0 +1,31 @@
+{
+  "period": "2026-06",
+  "input": {
+    "import_vt_kwh": 83.426,
+    "import_nt_kwh": 205.441,
+    "export_vt_kwh": 1972.91,
+    "export_nt_kwh": 22.119
+  },
+  "expected_model": {
+    "billed_import_vt_kwh": 0.0,
+    "billed_import_nt_kwh": 183.322,
+    "billed_import_total_kwh": 183.322,
+    "surplus_export_vt_kwh": 1889.484,
+    "surplus_export_nt_kwh": 0.0,
+    "surplus_export_total_kwh": 1889.484,
+    "supply_total": 12.15,
+    "network_total": 7.24,
+    "vat": 2.52,
+    "estimated_bill_total": 21.91,
+    "export_credit": 146.91,
+    "month_result": 124.99
+  },
+  "actual_hep_bill": {
+    "bill_total": 20.35,
+    "supply_total": 11.21,
+    "network_total": 6.8,
+    "vat": 2.34,
+    "export_credit": 145.71,
+    "net_result": 125.36
+  }
+}

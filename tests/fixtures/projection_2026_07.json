@@ -1,0 +1,24 @@
+{
+  "period": "2026-07",
+  "data": {
+    "balance": 302.12,
+    "previous_month_period": "2026-06",
+    "account_last_billed_period": "2026-06",
+    "import_month_vt_kwh": 19.464,
+    "import_month_nt_kwh": 57.326,
+    "export_month_vt_kwh": 454.511,
+    "export_month_nt_kwh": 3.789,
+    "previous_import_month_vt_kwh": 83.426,
+    "previous_import_month_nt_kwh": 205.441,
+    "previous_export_month_vt_kwh": 1972.91,
+    "previous_export_month_nt_kwh": 22.119
+  },
+  "expected_model": {
+    "estimated_bill_total_this_month": 8.77,
+    "estimated_export_credit_this_month": 33.83,
+    "estimated_month_result": 25.05,
+    "unbilled_previous_month_result": 0.0,
+    "previous_month_is_billed": true,
+    "projected_account_balance": 327.17
+  }
+}

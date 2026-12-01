@@ -1,0 +1,260 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import date, timedelta
+from typing import Any
+
+import aiohttp
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
+from .api import (
+    HepAccountClient,
+    HepElektraAccountClient,
+    HepMeteringClient,
+    add_months,
+    is_trusted_metering_url,
+    period_key,
+)
+from .calculations import (
+    FORECAST_HORIZON_MONTHS,
+    calculate_financial_projection,
+    calculate_prepayment_forecast,
+)
+from .const import (
+    ACCOUNT_PROVIDER_ELEKTRA,
+    ACCOUNT_PROVIDER_HEPI,
+    CONF_ACCOUNT_PASSWORD,
+    CONF_ACCOUNT_PROVIDER,
+    CONF_ACCOUNT_USERNAME,
+    CONF_CUSTOM_METERING_API_URL,
+    CONF_METERING_API_URL,
+    CONF_METERING_API_VERSION,
+    CONF_METERING_PASSWORD,
+    CONF_METERING_USERNAME,
+    CONF_OMM,
+    CONF_PLANNED_MONTHLY_PAYMENT,
+    DOMAIN,
+    METERING_BASE_URL,
+)
+from .session import create_isolated_session
+from .tariffs import DEFAULT_TARIFF, HepTariff, elektra_tariff
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=DOMAIN,
+            update_interval=timedelta(hours=1),
+        )
+        self.entry = entry
+        self.entry_data = dict(entry.data)
+        self.websession: aiohttp.ClientSession = create_isolated_session(hass)
+        # Totals for complete past months, keyed by YYYY-MM. Past months do not
+        # change, so they are fetched once and kept for the forecast.
+        self._monthly_history: dict[str, dict[str, Any]] = {}
+        # HEP Elektra public price list, refreshed once a day.
+        self._elektra_cjenik: dict[str, Any] | None = None
+        self._elektra_cjenik_date: date | None = None
+
+    @property
+    def metering_api_url(self) -> str:
+        """Return the custom, detected, or default metering API URL.
+
+        Only URLs on the official metering portal are used: the metering
+        login is sent to this URL.
+        """
+        for url in (
+            self.entry.options.get(CONF_CUSTOM_METERING_API_URL),
+            self.entry.options.get(CONF_METERING_API_URL),
+        ):
+            if url and is_trusted_metering_url(url):
+                return url
+        return METERING_BASE_URL
+
+    def _metering_client(self, base_url: str | None = None) -> HepMeteringClient:
+        return HepMeteringClient(
+            self.websession,
+            self.entry_data[CONF_METERING_USERNAME],
+            self.entry_data[CONF_METERING_PASSWORD],
+            self.entry_data[CONF_OMM],
+            base_url or self.metering_api_url,
+        )
+
+    async def _async_fetch_metering(self) -> dict[str, Any]:
+        """Fetch metering data and recover from a retired automatic endpoint."""
+        try:
+            return await self._metering_client().fetch()
+        except aiohttp.ClientResponseError as err:
+            custom_url = self.entry.options.get(CONF_CUSTOM_METERING_API_URL)
+            uses_custom_url = bool(custom_url) and is_trusted_metering_url(custom_url)
+            if uses_custom_url or err.status not in (404, 405):
+                raise
+
+            _LOGGER.warning(
+                "Configured HEP Metering API endpoint %s returned HTTP %s; "
+                "running automatic endpoint detection",
+                self.metering_api_url,
+                err.status,
+            )
+            detected_url, detected_version = await HepMeteringClient.detect_base_url(
+                self.websession,
+                self.entry_data[CONF_METERING_USERNAME],
+                self.entry_data[CONF_METERING_PASSWORD],
+            )
+            options = dict(self.entry.options)
+            options.update(
+                {
+                    CONF_METERING_API_URL: detected_url,
+                    CONF_METERING_API_VERSION: detected_version,
+                }
+            )
+            self.hass.config_entries.async_update_entry(self.entry, options=options)
+            return await self._metering_client(detected_url).fetch()
+
+    async def _async_monthly_history(self, today: date) -> dict[str, dict[str, Any]]:
+        """Return cached monthly totals for the months the forecast needs.
+
+        The forecast for the next ``FORECAST_HORIZON_MONTHS`` months uses the
+        same months of the previous year (and the current month of last year
+        on the first day of a month). The previous month comes from the
+        regular fetch, so only the older months are requested here.
+        """
+        current_month = date(today.year, today.month, 1)
+        needed = [
+            add_months(current_month, offset)
+            for offset in range(-FORECAST_HORIZON_MONTHS, -1)
+        ]
+        needed_periods = {period_key(month) for month in needed}
+        self._monthly_history = {
+            period: totals
+            for period, totals in self._monthly_history.items()
+            if period in needed_periods
+        }
+
+        missing = [
+            month for month in needed if period_key(month) not in self._monthly_history
+        ]
+        if missing:
+            try:
+                fetched = await self._metering_client().fetch_monthly_totals(missing)
+            except (
+                aiohttp.ClientError,
+                asyncio.TimeoutError,
+                TypeError,
+                ValueError,
+                KeyError,
+            ) as err:
+                fetched = {}
+                _LOGGER.warning(
+                    "Could not fetch HEP monthly history for the prepayment "
+                    "forecast: %s",
+                    err,
+                )
+            self._monthly_history.update(fetched)
+            still_missing = len(missing) - len(fetched)
+            if still_missing:
+                _LOGGER.debug(
+                    "%s of %s HEP history months could not be fetched; "
+                    "retrying on the next update",
+                    still_missing,
+                    len(missing),
+                )
+
+        return dict(self._monthly_history)
+
+    @property
+    def account_provider(self) -> str:
+        return self.entry_data.get(CONF_ACCOUNT_PROVIDER) or ACCOUNT_PROVIDER_HEPI
+
+    async def _async_fetch_account(self) -> dict[str, Any]:
+        """Fetch balance and bills from the configured HEP customer portal."""
+        username = self.entry_data.get(CONF_ACCOUNT_USERNAME)
+        password = self.entry_data.get(CONF_ACCOUNT_PASSWORD)
+        if not (username and password):
+            return {}
+
+        try:
+            if self.account_provider == ACCOUNT_PROVIDER_ELEKTRA:
+                return await HepElektraAccountClient(
+                    self.websession, username, password, self.entry_data.get(CONF_OMM)
+                ).fetch()
+            return await HepAccountClient(self.websession, username, password).fetch()
+        except RuntimeError as err:
+            # The portals answer a rejected login with HTTP 200 and an error
+            # body, which the clients raise as RuntimeError.
+            raise ConfigEntryAuthFailed(
+                "HEP customer portal login failed"
+            ) from err
+
+    async def _async_tariff(self, data: dict[str, Any]) -> HepTariff:
+        """Return the tariff that matches the customer's supplier."""
+        if data.get("account_provider") != ACCOUNT_PROVIDER_ELEKTRA:
+            return DEFAULT_TARIFF
+
+        today = date.today()
+        if self._elektra_cjenik_date != today:
+            try:
+                self._elektra_cjenik = await HepElektraAccountClient(
+                    self.websession, "", ""
+                ).get_cjenik()
+                self._elektra_cjenik_date = today
+            except (aiohttp.ClientError, asyncio.TimeoutError, TypeError, ValueError) as err:
+                _LOGGER.warning(
+                    "Could not fetch the HEP Elektra price list; using the "
+                    "built-in prices: %s",
+                    err,
+                )
+        try:
+            return elektra_tariff(data.get("account_tariff_model"), self._elektra_cjenik)
+        except (KeyError, TypeError, ValueError) as err:
+            _LOGGER.warning(
+                "Unexpected HEP Elektra price list; using the built-in prices: %s",
+                err,
+            )
+            return elektra_tariff(data.get("account_tariff_model"))
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        try:
+            data = await self._async_fetch_metering()
+
+            data.update(await self._async_fetch_account())
+            tariff = await self._async_tariff(data)
+            data.update(calculate_financial_projection(data, tariff))
+
+            today = date.today()
+            history = await self._async_monthly_history(today)
+            history[data["previous_month_period"]] = {
+                "import_vt_kwh": data.get("previous_import_month_vt_kwh", 0),
+                "import_nt_kwh": data.get("previous_import_month_nt_kwh", 0),
+                "export_vt_kwh": data.get("previous_export_month_vt_kwh", 0),
+                "export_nt_kwh": data.get("previous_export_month_nt_kwh", 0),
+                "records": min(
+                    int(data.get("previous_import_month_records", 0) or 0),
+                    int(data.get("previous_export_month_records", 0) or 0),
+                ),
+            }
+            data.update(
+                calculate_prepayment_forecast(
+                    data,
+                    history,
+                    today,
+                    tariff,
+                    planned_monthly_payment=float(
+                        self.entry.options.get(CONF_PLANNED_MONTHLY_PAYMENT, 0) or 0
+                    ),
+                )
+            )
+            data["forecast_has_account_data"] = "balance" in data
+            return data
+        except aiohttp.ClientResponseError as err:
+            if err.status in (401, 403):
+                raise ConfigEntryAuthFailed from err
+            raise

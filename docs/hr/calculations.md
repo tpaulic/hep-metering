@@ -1,0 +1,140 @@
+# Kako rade izračuni
+
+[English](../calculations.md) | **Hrvatski**
+
+Svi novčani iznosi su **procjene** iz očitanja brojila i objavljenih cijena.
+Mjerodavan je uvijek račun koji izda HEP. Koliko je model točan za vaš ugovor,
+pokazuje [senzor provjere računa](entities.md#status-obračuna-dijagnostika).
+
+## Izvori podataka
+
+| Izvor | Što se čita | Koliko često |
+| --- | --- | --- |
+| mjerenje.hep.hr | Četvrtsatna očitanja preuzete i predane energije za tekući i prethodni mjesec | Svaki sat |
+| mjerenje.hep.hr | Mjesečni zbrojevi za zadnjih 12 mjeseci (za prognozu) | Jednom; prošli mjeseci ostaju u memoriji do ponovnog pokretanja Home Assistanta |
+| mojracun.hep.hr (HEPI) | Stanje, računi, višak energije, uplate | Svaki sat |
+| mojracun.hep.hr (HEP Elektra) | Stanje, računi, uplate, tarifni model | Svaki sat |
+| Javni cjenik HEP Elektre | Cijene energije i mrežarine | Jednom dnevno |
+
+## Podjela na VT / NT
+
+Očitanja se po dobu dana dodjeljuju višoj (VT) ili nižoj (NT) tarifi:
+
+| Razdoblje | VT | NT |
+| --- | --- | --- |
+| Ljetno računanje vremena (travanj – rujan) | 08:00 – 22:00 | 22:00 – 08:00 |
+| Zimsko računanje vremena (listopad – ožujak) | 07:00 – 21:00 | 21:00 – 07:00 |
+
+Ovo je približenje HEP-ova rasporeda po kalendarskim mjesecima, a ne po
+točnim datumima pomicanja sata. Nedjelje i blagdani se ne računaju posebno.
+
+## Tarife
+
+Tarifa ovisi o korisničkom portalu:
+
+| Portal | Korištena tarifa | Cijene |
+| --- | --- | --- |
+| Nije postavljen | HEPI Bijeli 2026 | Ugrađene |
+| HEPI | HEPI Bijeli 2026 | Ugrađene |
+| HEP Elektra | Vaš tarifni model: Plavi, Bijeli ili Crveni | Javni cjenik HEP Elektre, s ugrađenom rezervnom kopijom |
+
+Model računa:
+
+- **Opskrba:** cijena energije × naplaćena preuzeta energija + naknada za
+  obnovljive izvore (OIE) + solidarna naknada − popust na solidarnu naknadu
+  (HEPI) + mjesečna naknada za opskrbu.
+- **Mrežarina:** cijena distribucije i prijenosa × naplaćena preuzeta energija
+  + mjesečna naknada za mjernu uslugu.
+- **PDV:** 13 % od opskrbe + mrežarine.
+- **Višak energije:** predani višak × cijena viška.
+  - HEPI: cijena viška jednaka je cijeni energije u istoj tarifi.
+  - HEP Elektra: 80 % cijene energije, višak zaokružen na cijele kWh.
+
+Ne modelira se: naknada za snagu kod tarifnog modela *Crveni* i promjene
+cijena tijekom godine (za cijelu prognozu koriste se današnje cijene).
+
+## Samoopskrbno netiranje
+
+U samoopskrbi se predana energija najprije prebija s preuzetom u istom
+mjesecu:
+
+- **Dvotarifni modeli (HEPI Bijeli, Elektra Bijeli i Crveni):** netiranje po
+  tarifi – predano u VT protiv preuzetog u VT, predano u NT protiv preuzetog u
+  NT.
+  - preuzeto > predano u tarifi → razlika se naplaćuje;
+  - predano > preuzeto u tarifi → razlika se priznaje kao višak.
+- **Jednotarifni model (Elektra Plavi):** netiranje cijelog mjeseca – ukupno
+  predano protiv ukupno preuzetog, po jedinstvenoj (VT) cijeni.
+
+## Tekući mjesec i predviđeno stanje
+
+**Procijenjeni rezultat mjeseca** = vrijednost viška − procijenjeni račun za
+dosadašnja očitanja ovog mjeseca.
+
+**Predviđeno stanje računa** = trenutno stanje + rezultat prethodnog mjeseca
+ako ga HEP još nije obračunao + procijenjeni rezultat mjeseca.
+
+Prethodni mjesec smatra se obračunatim kad se na korisničkom portalu pojavi
+račun za to razdoblje (vidi `sensor.hep_billing_status`). Do tada je njegov
+procijenjeni rezultat još dio projekcije, pa predviđeno stanje ne skače na
+promjeni mjeseca.
+
+## Prognoza preplate
+
+Kućanstva sa solarnim panelima ljeti obično skupe preplatu, a zimi je
+potroše. Prognoza odgovara na pitanje: *hoće li preplata potrajati dok
+proizvodnja opet ne sustigne potrošnju?*
+
+1. Kreće se od trenutnog stanja, dodaje se neobračunat prethodni mjesec i
+   tekući mjesec preračunat na cijeli mjesec (dosadašnja potrošnja × broj
+   dana u mjesecu / broj dana s podacima).
+2. Za svaki od idućih 12 mjeseci uzima se **isti mjesec prošle godine** s
+   portala za mjerenje i računa njegov rezultat s trenutnom tarifom
+   (uključujući netiranje po tarifi).
+3. Svakom mjesecu nakon tekućeg dodaje se planirana mjesečna uplata (ako je
+   postavljena u opcijama).
+4. Prognoza staje na prvom mjesecu bez povijesti, npr. kod mjernog mjesta
+   mlađeg od godinu dana. HEP za takve mjesece vraća HTTP 400.
+
+Iz stanja po mjesecima:
+
+- **Proljeće** je mjesec nakon najnižeg stanja – prvi mjesec u kojem stanje
+  opet raste. Određuje se samo iz rezultata potrošnje i proizvodnje, pa ga
+  planirana uplata nikad ne pomiče.
+- **Prognozirano stanje u proljeće** je najniže stanje prije proljeća.
+- **Preplata dostatna** je uključena kad je to najniže stanje ≥ 0.
+- **Trajanje preplate** (runway) je broj mjeseci od kraja ovog mjeseca dok
+  stanje ne padne ispod nule (interpolirano unutar mjeseca). Ako nikad ne
+  padne ispod nule, to je broj mjeseci koje prognoza pokriva (12, ili manje uz
+  `partial_history`) – preplata traje barem toliko.
+- **Potrebna mjesečna uplata** je najmanja uplata od idućeg mjeseca s kojom
+  stanje ostaje ≥ 0 svaki mjesec do proljeća. Ne uzima u obzir planiranu
+  uplatu, pa se s njom može izravno usporediti.
+- **Potrebna jednokratna uplata** je najmanja jednokratna uplata s kojom
+  stanje ostaje ≥ 0 do proljeća, povrh planirane mjesečne uplate. Jednaka je
+  dubini najnižeg stanja prije proljeća, pa je treba uplatiti prije nego
+  stanje padne ispod nule (`depletion_date`).
+
+Atribut `months` sadrži cijelu prognozu za grafove i tablice.
+
+### Ograničenja
+
+- Pretpostavlja da će potrošnja i proizvodnja ove godine biti kao prošle.
+  Novi uređaji, dizalica topline, električni automobil ili veća solarna
+  elektrana smanjuju točnost dok se ne skupi godina novih podataka.
+- Za cijelu godinu koristi današnje cijene.
+- Potrebna je godina povijesti; s manje od toga senzori su *nepoznati*, a
+  `status` je `insufficient_history`.
+
+## Provjera računa
+
+Kad HEP obračuna prethodni mjesec, `sensor.hep_billing_validation` uspoređuje
+procjenu modela za taj mjesec sa stvarnim računom:
+
+- HEPI: uspoređuju se ukupni račun, višak energije i neto rezultat.
+- HEP Elektra: Elektra svaki račun prikazuje kao jedan neto iznos, pa se
+  uspoređuje samo neto rezultat.
+
+Stanje je `Validated` kad je svaka razlika ≤ 0,10 €, `Minor difference` kad je
+≤ 1,00 €, inače `Difference detected`. Male razlike su normalne: HEP zaokružuje
+svaku stavku prije PDV-a, a model ne.
