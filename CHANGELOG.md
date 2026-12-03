@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1 - 2026-12-03
 
 ### Added
 
@@ -13,7 +13,6 @@
 
 * The projected account balance is unknown while the account balance is
   unknown, instead of a projection from 0 € that looked like a real balance.
-
 * When the HEP customer portal (HEPI or HEP Elektra) is down or times out,
   metering sensors keep updating instead of every sensor becoming
   unavailable. Account sensors keep their last values (`account_last_update`
