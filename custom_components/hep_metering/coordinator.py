@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import date, datetime, timedelta
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import aiohttp
@@ -15,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .api import (
     HepAccountClient,
     HepElektraAccountClient,
+    HepiPriceListClient,
     HepMeteringClient,
     HepRateLimitedError,
     MAX_RETRY_AFTER,
@@ -45,7 +47,7 @@ from .const import (
     METERING_BASE_URL,
 )
 from .session import create_isolated_session
-from .tariffs import DEFAULT_TARIFF, HepTariff, elektra_tariff
+from .tariffs import DEFAULT_TARIFF, HepTariff, elektra_tariff, hepi_tariff
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,9 +88,9 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Totals for complete past months, keyed by YYYY-MM. Past months do not
         # change, so they are fetched once and kept for the forecast.
         self._monthly_history: dict[str, dict[str, Any]] = {}
-        # HEP Elektra public price list, refreshed once a day.
-        self._elektra_cjenik: dict[str, Any] | None = None
-        self._elektra_cjenik_date: date | None = None
+        # Public price lists (HEP Elektra, HEPI) and the day each was
+        # fetched; refreshed once a day.
+        self._price_lists: dict[str, tuple[dict[str, Any], date]] = {}
         # Last account data fetched successfully; kept while the customer
         # portal is down so that metering sensors keep working.
         self._last_account: dict[str, Any] = {}
@@ -272,36 +274,61 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         return {**self._last_account, **self._account_portal_status(reason)}
 
-    async def _async_tariff(self, data: dict[str, Any]) -> HepTariff:
-        """Return the tariff that matches the customer's supplier."""
-        if data.get("account_provider") != ACCOUNT_PROVIDER_ELEKTRA:
-            return DEFAULT_TARIFF
+    async def _async_price_list(
+        self, name: str, fetch: Callable[[], Awaitable[dict[str, Any]]]
+    ) -> tuple[dict[str, Any] | None, date | None]:
+        """Return a public price list, fetched at most once a day.
 
+        On a failed fetch the last list is kept and the fetch is retried on
+        the next update; None means the built-in copy is used.
+        """
+        cached = self._price_lists.get(name)
         today = date.today()
-        if self._elektra_cjenik_date != today:
+        if cached is None or cached[1] != today:
             try:
-                self._elektra_cjenik = await HepElektraAccountClient(
-                    self.websession, "", ""
-                ).get_cjenik()
-                self._elektra_cjenik_date = today
+                cached = (await fetch(), today)
+                self._price_lists[name] = cached
             except (aiohttp.ClientError, asyncio.TimeoutError, TypeError, ValueError) as err:
                 _LOGGER.warning(
-                    "Could not fetch the HEP Elektra price list; using the "
-                    "built-in prices: %s",
+                    "Could not fetch the %s price list; using the %s prices: %s",
+                    name,
+                    "last fetched" if cached else "built-in",
                     type(err).__name__,
                 )
+        return cached if cached else (None, None)
+
+    async def _async_tariff(self, data: dict[str, Any]) -> HepTariff:
+        """Return the tariff that matches the customer's supplier."""
+        model = data.get("account_tariff_model")
+        # Network charges, OIE and PDV come from the HEP Elektra price list
+        # for every supplier: it carries the regulated HEP ODS values.
+        network, network_date = await self._async_price_list(
+            "HEP Elektra",
+            HepElektraAccountClient(self.websession, "", "").get_cjenik,
+        )
+
+        if data.get("account_provider") == ACCOUNT_PROVIDER_ELEKTRA:
+            try:
+                return elektra_tariff(model, network, network_date)
+            except (KeyError, TypeError, ValueError) as err:
+                _LOGGER.warning(
+                    "Unexpected HEP Elektra price list; using the built-in "
+                    "prices: %s",
+                    type(err).__name__,
+                )
+                return elektra_tariff(model)
+
+        hepi, hepi_date = await self._async_price_list(
+            "HEPI", HepiPriceListClient(self.websession).fetch
+        )
         try:
-            return elektra_tariff(
-                data.get("account_tariff_model"),
-                self._elektra_cjenik,
-                self._elektra_cjenik_date,
-            )
+            return hepi_tariff(model, hepi, hepi_date, network)
         except (KeyError, TypeError, ValueError) as err:
             _LOGGER.warning(
-                "Unexpected HEP Elektra price list; using the built-in prices: %s",
-                err,
+                "Unexpected HEP price list; using the built-in HEPI prices: %s",
+                type(err).__name__,
             )
-            return elektra_tariff(data.get("account_tariff_model"))
+            return DEFAULT_TARIFF
 
     def _pause_after_rate_limit(self, err: HepRateLimitedError) -> float:
         """Remember to send nothing to HEP for a while; return the wait in s."""

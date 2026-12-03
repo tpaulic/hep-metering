@@ -139,8 +139,9 @@ def test_every_tariff_names_its_source_and_date() -> None:
         ELEKTRA_CJENIK_URL,
     )
 
-    assert "06/2026" in DEFAULT_TARIFF.source
-    assert DEFAULT_TARIFF.prices_as_of == date(2026, 6, 30)
+    assert DEFAULT_TARIFF.source.startswith("Built-in copy of the HEPI price list")
+    assert "HEP ODS" in DEFAULT_TARIFF.source
+    assert DEFAULT_TARIFF.prices_as_of == date(2026, 12, 3)
 
     fallback = elektra_tariff("Kućanstvo Plavi")
     assert fallback.source.startswith("Built-in copy")

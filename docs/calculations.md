@@ -15,7 +15,8 @@ close the model is for your contract.
 | mjerenje.hep.hr | Monthly totals of the last 12 months (for the forecast) | Once; past months are cached in memory until Home Assistant restarts |
 | mojracun.hep.hr (HEPI) | Balance, bills, surplus credits, payments | Every hour |
 | mojracun.hep.hr (HEP Elektra) | Balance, bills, payments, tariff model | Every hour |
-| HEP Elektra public price list | Energy and network prices | Once a day |
+| HEP Elektra public price list | Energy and network prices (network, OIE and VAT also for HEPI) | Once a day |
+| HEPI public price list (hepi.hep.hr) | HEPI energy prices and monthly supply fee | Once a day |
 
 ## VT / NT split
 
@@ -35,16 +36,22 @@ The tariff is chosen by the customer portal:
 
 | Portal | Tariff used | Prices | Source | Prices as of |
 | --- | --- | --- | --- | --- |
-| None configured | HEPI Bijeli 2026 | Built in | HEPI household bill, tariff model HEPI Bijeli (E-K-N-BIJ1), billing period 06/2026 | 2026-06-30 |
-| HEPI | HEPI Bijeli 2026 | Built in | as above | 2026-06-30 |
+| None configured or HEPI | HEPI Bijeli (HEPI does not report the tariff model) | Energy and supply fee: HEPI's public price list (CSV), fetched daily | [HEPI cjenik](https://hepi.hep.hr/sto-je-hepi/hepi-cjenik-74/74) (public, no login) | Day of the last successful fetch |
+| HEPI, price list unreachable | as above | Built-in copy of that price list | as above | 2026-12-03 |
 | HEP Elektra | Your tariff model: Plavi, Bijeli or Crveni | Elektra's public price list, fetched daily | [`obracun/cjenik`](https://mojracun.hep.hr/elektra/v1/api/obracun/cjenik) (public, no login) | Day of the last successful fetch |
 | HEP Elektra, price list unreachable | as above | Built-in copy of that price list | as above | 2026-11-30 |
 
 The tariff in use, its source and date are shown in the `tariff_name`,
 `tariff_source` and `tariff_prices_as_of` attributes of
-`sensor.hep_account_balance` and `sensor.hep_financial_debug`. The built-in
-HEPI prices do not follow price changes automatically; they are updated with
-new releases of the integration.
+`sensor.hep_account_balance` and `sensor.hep_financial_debug`.
+
+Network charges (distribution, transmission, metering fee) are regulated by
+HERA and the same for every supplier. Their official source is
+[HEP ODS](https://www.hep.hr/ods/kupci/kucanstvo/tarifne-stavke-cijene/160),
+which publishes them only as an image and a PDF, so the integration reads the
+same values from HEP Elektra's public price list for HEPI and HEP Elektra
+alike, together with the OIE fee and VAT. The built-in copy matches the HEP
+ODS tariffs in force from 1 January 2026 (NN 150/2025).
 
 The bill model:
 
@@ -54,11 +61,17 @@ The bill model:
   metering fee.
 - **VAT:** 13 % of supply + network.
 - **Surplus credit:** surplus export × surplus price.
-  - HEPI: the surplus price equals the energy price of the same tariff.
-  - HEP Elektra: 80 % of the energy price, surplus rounded to whole kWh.
+  - HEPI and HEP Elektra: 80 % of the energy price of the same tariff
+    (Art. 51(7) of the Renewable Energy Act, NN 138/21, 83/23), e.g. HEPI
+    Bijeli VT 0.8 × 0.097189 = 0.077751 EUR/kWh.
+  - HEP Elektra rounds the surplus to whole kWh.
 
-Not modelled: the power charge of the *Crveni* tariff model, and price
-changes during the year (the current prices are used for the whole forecast).
+Not modelled: the power charge of the *Crveni* tariff model, price changes
+during the year (the current prices are used for the whole forecast), and the
+self-supply rules in force from 1 January 2026 (NN 78/25: no netting, surplus
+valued at kSO × average energy price). They apply only to households that
+applied to HEP ODS after 31 December 2025; earlier ones keep netting for ten
+years from the start of permanent operation.
 
 ## Self-supply netting
 

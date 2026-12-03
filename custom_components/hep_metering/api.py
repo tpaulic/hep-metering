@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import aiohttp
 
@@ -18,6 +18,7 @@ from .const import (
     METERING_API_URLS,
     METERING_BASE_URL,
 )
+from .tariffs import HEPI_CJENIK_PAGE_URL, parse_hepi_cjenik_csv
 
 _LOGGER = logging.getLogger(__name__)
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
@@ -129,28 +130,7 @@ async def _request_json(
             timeout=_REQUEST_TIMEOUT,
             **kwargs,
         ) as resp:
-            retry_after = parse_retry_after(resp.headers.get("Retry-After"))
-            if resp.status == 429 or (resp.status == 503 and retry_after is not None):
-                _LOGGER.warning(
-                    "HEP is limiting requests: %s %s returned HTTP %s; "
-                    "pausing requests for %s s",
-                    method,
-                    safe_url(url),
-                    resp.status,
-                    retry_after if retry_after is not None else "a while",
-                )
-                raise HepRateLimitedError(resp.status, retry_after)
-
-            if resp.status >= 400:
-                log(
-                    "HEP API request failed: %s %s returned HTTP %s (%s)",
-                    method,
-                    safe_url(url),
-                    resp.status,
-                    resp.reason,
-                )
-                resp.raise_for_status()
-
+            _check_response(resp, method, url, log)
             try:
                 return await resp.json()
             except (aiohttp.ContentTypeError, ValueError):
@@ -169,6 +149,74 @@ async def _request_json(
             type(err).__name__,
         )
         raise
+
+
+def _check_response(resp: Any, method: str, url: str, log: Any) -> None:
+    """Raise for rate limits and HTTP errors, logging without the body."""
+    retry_after = parse_retry_after(resp.headers.get("Retry-After"))
+    if resp.status == 429 or (resp.status == 503 and retry_after is not None):
+        _LOGGER.warning(
+            "HEP is limiting requests: %s %s returned HTTP %s; "
+            "pausing requests for %s s",
+            method,
+            safe_url(url),
+            resp.status,
+            retry_after if retry_after is not None else "a while",
+        )
+        raise HepRateLimitedError(resp.status, retry_after)
+
+    if resp.status >= 400:
+        log(
+            "HEP API request failed: %s %s returned HTTP %s (%s)",
+            method,
+            safe_url(url),
+            resp.status,
+            resp.reason,
+        )
+        resp.raise_for_status()
+
+
+async def _request_bytes(session: aiohttp.ClientSession, url: str) -> bytes:
+    """GET a public page or file; failures are logged as warnings."""
+    try:
+        async with session.get(url, timeout=_REQUEST_TIMEOUT) as resp:
+            _check_response(resp, "GET", url, _LOGGER.warning)
+            return await resp.read()
+    except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as err:
+        _LOGGER.warning(
+            "HEP request failed: GET %s: %s", safe_url(url), type(err).__name__
+        )
+        raise
+
+
+HEPI_HOST = "hepi.hep.hr"
+_CSV_LINK = re.compile(r"""href=["']([^"']+?\.csv(?:\?[^"']*)?)["']""", re.IGNORECASE)
+
+
+@dataclass
+class HepiPriceListClient:
+    """Reads the public HEPI household price list; no login is needed."""
+
+    session: aiohttp.ClientSession
+    page_url: str = HEPI_CJENIK_PAGE_URL
+
+    def csv_url(self, page: str) -> str:
+        """Return the price list CSV linked from the page, on the HEPI host."""
+        for match in _CSV_LINK.finditer(page):
+            url = urljoin(self.page_url, match.group(1).replace("&amp;", "&"))
+            parsed = urlsplit(url)
+            if parsed.scheme in ("http", "https") and parsed.hostname == HEPI_HOST:
+                return parsed._replace(scheme="https").geturl()
+        raise ValueError("No price list CSV link on the HEPI price list page")
+
+    async def fetch(self) -> dict[str, Any]:
+        page = (await _request_bytes(self.session, self.page_url)).decode(
+            "utf-8", errors="replace"
+        )
+        data = await _request_bytes(self.session, self.csv_url(page))
+        # The CSV is saved in Windows-1250; only ASCII labels and numbers
+        # are read from it.
+        return parse_hepi_cjenik_csv(data.decode("cp1250", errors="replace"))
 
 
 def parse_value(value: Any) -> float:

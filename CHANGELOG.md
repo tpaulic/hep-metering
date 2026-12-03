@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.2 - 2026-12-03
+
+### Fixed
+
+* HEPI: the VT energy price was 0.077751 EUR/kWh, which is the surplus
+  price, not the energy price. Billed VT import is now priced at 0.097189
+  EUR/kWh, and surplus is credited at 80 % of the energy price of its tariff
+  (Art. 51(7), NN 138/21, 83/23), so NT surplus is 0.038150 instead of
+  0.047688 EUR/kWh. VT surplus is unchanged.
+
+### Changed
+
+* HEPI prices (energy and monthly supply fee) are read daily from HEPI's
+  public price list (CSV), with a built-in copy as fallback. Network
+  charges, OIE and VAT for HEPI come from the HEP Elektra public price list,
+  which carries the regulated HEP ODS tariffs.
+
 ## 1.4.1 - 2026-12-03
 
 ### Added

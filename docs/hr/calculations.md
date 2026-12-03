@@ -14,7 +14,8 @@ pokazuje [senzor provjere računa](entities.md#status-obračuna-dijagnostika).
 | mjerenje.hep.hr | Mjesečni zbrojevi za zadnjih 12 mjeseci (za prognozu) | Jednom; prošli mjeseci ostaju u memoriji do ponovnog pokretanja Home Assistanta |
 | mojracun.hep.hr (HEPI) | Stanje, računi, višak energije, uplate | Svaki sat |
 | mojracun.hep.hr (HEP Elektra) | Stanje, računi, uplate, tarifni model | Svaki sat |
-| Javni cjenik HEP Elektre | Cijene energije i mrežarine | Jednom dnevno |
+| Javni cjenik HEP Elektre | Cijene energije i mrežarine (mrežarina, OIE i PDV i za HEPI) | Jednom dnevno |
+| Javni HEPI cjenik (hepi.hep.hr) | HEPI cijene energije i mjesečna naknada za opskrbu | Jednom dnevno |
 
 ## Podjela na VT / NT
 
@@ -34,16 +35,22 @@ Tarifa ovisi o korisničkom portalu:
 
 | Portal | Korištena tarifa | Cijene | Izvor | Cijene na dan |
 | --- | --- | --- | --- | --- |
-| Nije postavljen | HEPI Bijeli 2026 | Ugrađene | HEPI račun za kućanstvo, tarifni model HEPI Bijeli (E-K-N-BIJ1), obračunsko razdoblje 06/2026 | 2026-06-30 |
-| HEPI | HEPI Bijeli 2026 | Ugrađene | kao gore | 2026-06-30 |
+| Nije postavljen ili HEPI | HEPI Bijeli (HEPI ne javlja tarifni model) | Energija i naknada za opskrbu: javni HEPI cjenik (CSV), dohvaća se jednom dnevno | [HEPI cjenik](https://hepi.hep.hr/sto-je-hepi/hepi-cjenik-74/74) (javno, bez prijave) | Dan zadnjeg uspješnog dohvata |
+| HEPI, cjenik nedostupan | kao gore | Ugrađena kopija tog cjenika | kao gore | 2026-12-03 |
 | HEP Elektra | Vaš tarifni model: Plavi, Bijeli ili Crveni | Javni cjenik HEP Elektre, dohvaća se jednom dnevno | [`obracun/cjenik`](https://mojracun.hep.hr/elektra/v1/api/obracun/cjenik) (javno, bez prijave) | Dan zadnjeg uspješnog dohvata |
 | HEP Elektra, cjenik nedostupan | kao gore | Ugrađena kopija tog cjenika | kao gore | 2026-11-30 |
 
 Korištena tarifa, njezin izvor i datum prikazani su u atributima
 `tariff_name`, `tariff_source` i `tariff_prices_as_of` senzora
-`sensor.hep_account_balance` i `sensor.hep_financial_debug`. Ugrađene HEPI
-cijene ne prate promjene cijena automatski; ažuriraju se s novim izdanjima
-integracije.
+`sensor.hep_account_balance` i `sensor.hep_financial_debug`.
+
+Mrežne naknade (distribucija, prijenos, mjerna usluga) regulira HERA i iste su
+za sve opskrbljivače. Službeni izvor je
+[HEP ODS](https://www.hep.hr/ods/kupci/kucanstvo/tarifne-stavke-cijene/160),
+koji ih objavljuje samo kao sliku i PDF, pa integracija iste vrijednosti čita
+iz javnog cjenika HEP Elektre, i za HEPI i za HEP Elektru, zajedno s naknadom
+za OIE i PDV-om. Ugrađena kopija odgovara tarifnim stavkama HEP ODS-a koje
+vrijede od 1. siječnja 2026. (NN 150/2025).
 
 Model računa:
 
@@ -54,11 +61,17 @@ Model računa:
   + mjesečna naknada za mjernu uslugu.
 - **PDV:** 13 % od opskrbe + mrežarine.
 - **Višak energije:** predani višak × cijena viška.
-  - HEPI: cijena viška jednaka je cijeni energije u istoj tarifi.
-  - HEP Elektra: 80 % cijene energije, višak zaokružen na cijele kWh.
+  - HEPI i HEP Elektra: 80 % cijene energije u istoj tarifi (čl. 51. st. 7.
+    Zakona o obnovljivim izvorima energije, NN 138/21, 83/23), npr. HEPI
+    Bijeli VT 0,8 × 0,097189 = 0,077751 EUR/kWh.
+  - HEP Elektra zaokružuje višak na cijele kWh.
 
-Ne modelira se: naknada za snagu kod tarifnog modela *Crveni* i promjene
-cijena tijekom godine (za cijelu prognozu koriste se današnje cijene).
+Ne modelira se: naknada za snagu kod tarifnog modela *Crveni*, promjene
+cijena tijekom godine (za cijelu prognozu koriste se današnje cijene) ni
+pravila samoopskrbe koja vrijede od 1. siječnja 2026. (NN 78/25: nema
+netiranja, višak se vrednuje kao kSO × prosječna cijena energije). Ona vrijede
+samo za kućanstva koja su zahtjev HEP ODS-u predala nakon 31. prosinca 2025.;
+ranija zadržavaju netiranje deset godina od datuma trajnog pogona.
 
 ## Samoopskrbno netiranje
 
