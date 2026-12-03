@@ -1,0 +1,29 @@
+{
+  "period": "2026-10",
+  "tariff_model": "HEPI Bijeli",
+  "input": {
+    "import_vt_kwh": 310,
+    "import_nt_kwh": 336,
+    "export_vt_kwh": 609,
+    "export_nt_kwh": 0
+  },
+  "actual_hep_bill": {
+    "billed_import_vt_kwh": 0,
+    "billed_import_nt_kwh": 336,
+    "surplus_export_vt_kwh": 299,
+    "surplus_export_nt_kwh": 0,
+    "supply_energy_cost": 16.02,
+    "solidarity_fee": 1.34,
+    "solidarity_discount": 1.34,
+    "renewable_fee": 4.45,
+    "supply_monthly_fee": 0.98,
+    "supply_total": 21.45,
+    "distribution_cost": 6.89,
+    "transmission_cost": 2.75,
+    "metering_fee": 1.98,
+    "network_total": 11.62,
+    "vat": 4.3,
+    "estimated_bill_total": 37.37,
+    "export_credit": 23.25
+  }
+}

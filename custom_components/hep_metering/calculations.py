@@ -74,7 +74,12 @@ def calculate_month_result(
 
     network_total = distribution_cost + transmission_cost + tariff.metering_monthly_fee
 
-    vat = (supply_total + network_total) * tariff.vat_rate
+    # HEP bills the supply and network totals in whole cents, takes VAT of
+    # their sum and adds the three rounded amounts, e.g. 21.45 + 11.62 +
+    # 4.30 = 37.37 on the 10/2026 HEPI bill.
+    supply_total = round(supply_total, 2)
+    network_total = round(network_total, 2)
+    vat = round((supply_total + network_total) * tariff.vat_rate, 2)
     estimated_bill_total = supply_total + network_total + vat
 
     export_credit = (

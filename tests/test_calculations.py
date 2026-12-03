@@ -42,7 +42,7 @@ def test_hep_bill_2026_06_actual_difference_is_known() -> None:
 
     assert model["estimated_bill_total"] - actual["bill_total"] == pytest.approx(1.56, abs=0.01)
     assert model["export_credit"] - actual["export_credit"] == pytest.approx(1.20, abs=0.01)
-    assert model["month_result"] - actual["net_result"] == pytest.approx(-0.37, abs=0.01)
+    assert model["month_result"] - actual["net_result"] == pytest.approx(-0.36, abs=0.01)
 
 
 def test_calculate_financial_projection_after_2026_06_bill_is_received() -> None:

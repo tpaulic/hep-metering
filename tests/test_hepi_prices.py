@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -200,3 +202,21 @@ async def test_elektra_entry_does_not_fetch_the_hepi_price_list(monkeypatch) -> 
     )
     assert tariff.key == "elektra_plavi"
     assert calls == ["elektra"]
+
+
+def test_model_matches_the_hepi_bill_2026_10() -> None:
+    """The 10/2026 HEPI bill: VT netted to a 299 kWh surplus, NT billed.
+
+    The bill shows "viša tarifa po 0,077751 EUR/kWh" on the netted VT line:
+    with a surplus that is the buyback price, 0.8 x 0.097189, and the 299 kWh
+    were bought for 23.25 EUR.
+    """
+    fixture = json.loads(
+        (Path(__file__).parent / "fixtures" / "hepi_bill_2026_10.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    result = calculate_month_result(**fixture["input"], tariff=hepi_tariff())
+
+    for key, expected in fixture["actual_hep_bill"].items():
+        assert result[key] == pytest.approx(expected, abs=0.005), key

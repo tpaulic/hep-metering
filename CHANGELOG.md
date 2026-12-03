@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.3 - 2026-12-03
+
+### Fixed
+
+* The estimated bill total is the sum of the supply and network totals and
+  VAT, each rounded to whole cents, as on HEP bills (37.37 instead of 37.38
+  EUR on the 10/2026 HEPI bill).
+
+### Added
+
+* Test fixture from the 10/2026 HEPI Bijeli bill; the model matches it line
+  by line, including the 299 kWh surplus bought at 0.077751 EUR/kWh.
+
 ## 1.4.2 - 2026-12-03
 
 ### Fixed
