@@ -92,6 +92,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Last account data fetched successfully; kept while the customer
         # portal is down so that metering sensors keep working.
         self._last_account: dict[str, Any] = {}
+        self._account_last_success: str | None = None
         # Set when HEP answers HTTP 429 (or 503 with Retry-After): no request
         # is sent before "paused_until". Consecutive limits double the wait.
         self._rate_limit: dict[str, Any] = hass.data.setdefault(
@@ -244,7 +245,17 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return self._account_unavailable(type(err).__name__)
 
         self._last_account = account
-        return account
+        self._account_last_success = dt_util.now().isoformat(timespec="seconds")
+        return {**account, **self._account_portal_status(None)}
+
+    def _account_portal_status(self, error: str | None) -> dict[str, Any]:
+        """Describe the last attempt to reach the customer portal."""
+        return {
+            "account_portal_available": error is None,
+            "account_portal_error": error,
+            "account_portal_checked": dt_util.now().isoformat(timespec="seconds"),
+            "account_portal_last_success": self._account_last_success,
+        }
 
     def _account_unavailable(self, reason: str) -> dict[str, Any]:
         """Keep metering going when only the customer portal is down.
@@ -259,7 +270,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.account_provider,
             reason,
         )
-        return dict(self._last_account)
+        return {**self._last_account, **self._account_portal_status(reason)}
 
     async def _async_tariff(self, data: dict[str, Any]) -> HepTariff:
         """Return the tariff that matches the customer's supplier."""

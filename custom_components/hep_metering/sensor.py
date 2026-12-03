@@ -297,7 +297,11 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.get("projected_account_balance"),
         attr_fn=lambda d: {
-            "formula": f"{d.get('projection_base_balance',0)} + {d.get('unbilled_previous_month_result',0)} + {d.get('estimated_month_result',0)} = {d.get('projected_account_balance',0)}",
+            "formula": (
+                f"{d.get('projection_base_balance')} + {d.get('unbilled_previous_month_result',0)} + {d.get('estimated_month_result',0)} = {d.get('projected_account_balance')}"
+                if d.get("projected_account_balance") is not None
+                else None
+            ),
             "tariff_name": d.get("tariff_name"),
             "tariff_source": d.get("tariff_source"),
             "tariff_prices_as_of": d.get("tariff_prices_as_of"),

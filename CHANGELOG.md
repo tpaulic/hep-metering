@@ -2,7 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+* `binary_sensor.hep_account_portal` (diagnostic, connectivity) shows whether
+  the customer portal the entry uses (HEPI or HEP Elektra) answered the last
+  update, with the error and the time of the last success as attributes. It
+  is only created for entries with a portal login.
+
 ### Fixed
+
+* The projected account balance is unknown while the account balance is
+  unknown, instead of a projection from 0 € that looked like a real balance.
 
 * When the HEP customer portal (HEPI or HEP Elektra) is down or times out,
   metering sensors keep updating instead of every sensor becoming

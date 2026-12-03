@@ -133,7 +133,11 @@ def calculate_financial_projection(
         tariff=tariff,
     )
 
-    current_balance = float(data.get("balance", 0))
+    # Without the account balance (no portal login configured, or the portal
+    # is down) there is nothing to project from: a projection from 0 would
+    # look like a real balance.
+    balance = data.get("balance")
+    current_balance = float(balance) if balance is not None else None
     previous_month_period = data.get("previous_month_period")
     account_last_billed_period = data.get("account_last_billed_period")
 
@@ -145,7 +149,11 @@ def calculate_financial_projection(
 
     unbilled_previous_month_result = 0.0 if previous_month_is_billed else previous["month_result"]
 
-    projected_account_balance = current_balance + unbilled_previous_month_result + current["month_result"]
+    projected_account_balance = (
+        current_balance + unbilled_previous_month_result + current["month_result"]
+        if current_balance is not None
+        else None
+    )
 
     return {
         "tariff_key": tariff.key,
@@ -193,8 +201,14 @@ def calculate_financial_projection(
         "previous_surplus_export_total_kwh": previous["surplus_export_total_kwh"],
         "unbilled_previous_month_result": round(unbilled_previous_month_result, 2),
         "previous_month_is_billed": previous_month_is_billed,
-        "projection_base_balance": round(current_balance, 2),
-        "projected_account_balance": round(projected_account_balance, 2),
+        "projection_base_balance": (
+            round(current_balance, 2) if current_balance is not None else None
+        ),
+        "projected_account_balance": (
+            round(projected_account_balance, 2)
+            if projected_account_balance is not None
+            else None
+        ),
     }
 
 

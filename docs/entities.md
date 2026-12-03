@@ -93,7 +93,7 @@ customer portal login.
 | `sensor.hep_estimated_fixed_fees_this_month` | € | Monthly fixed fees (supply + metering), before VAT |
 | `sensor.hep_estimated_export_credit_this_month` | € | Estimated credit for surplus energy |
 | `sensor.hep_estimated_month_result` | € | Export credit − bill. Positive adds to your credit. |
-| `sensor.hep_projected_account_balance` | € | Balance + unbilled previous month + this month's result |
+| `sensor.hep_projected_account_balance` | € | Balance + unbilled previous month + this month's result. Unknown while the account balance is unknown |
 
 ### Diagnostic breakdown
 
@@ -151,5 +151,6 @@ All five share these attributes:
 | --- | --- |
 | `sensor.hep_data_date` | Date of the latest metering data |
 | `sensor.hep_last_update` | Time of the last successful refresh |
+| `binary_sensor.hep_account_portal` | Connectivity: on when the last request to the customer portal (HEPI or HEP Elektra) succeeded. Only created for entries with a portal login. Attributes: `provider`, `error`, `last_checked`, `last_success`, `account_last_update`. While the portal is down, metering sensors keep updating and account sensors keep their last values. |
 | `sensor.hep_financial_debug` | Projected balance, with the formula and all inputs as attributes |
 | `sensor.hep_debug` | Time of the last update; attributes contain **all** raw values the integration holds, including customer ID and supply address. They are not written to the history database. Useful for troubleshooting – do not share it unredacted. |

@@ -11,6 +11,7 @@ import pytest
 
 from custom_components.hep_metering import coordinator as coordinator_module
 from custom_components.hep_metering.api import HepRateLimitedError
+from custom_components.hep_metering.calculations import calculate_financial_projection
 from custom_components.hep_metering.const import (
     ACCOUNT_PROVIDER_ELEKTRA,
     ACCOUNT_PROVIDER_HEPI,
@@ -49,6 +50,7 @@ def _coordinator(provider: str = ACCOUNT_PROVIDER_HEPI) -> HepDataCoordinator:
     }
     coordinator.websession = None
     coordinator._last_account = {}
+    coordinator._account_last_success = None
     return coordinator
 
 
@@ -82,11 +84,20 @@ async def test_portal_outage_keeps_last_account_data(
     )
 
     monkeypatch.setattr(coordinator_module, client_name, _client_returning(ACCOUNT))
-    assert await coordinator._async_fetch_account() == ACCOUNT
+    ok = await coordinator._async_fetch_account()
+    assert ok.items() >= ACCOUNT.items()
+    assert ok["account_portal_available"] is True
+    assert ok["account_portal_error"] is None
+    last_success = ok["account_portal_last_success"]
+    assert last_success is not None
 
     monkeypatch.setattr(coordinator_module, client_name, _client_returning(error))
     with caplog.at_level(logging.WARNING):
-        assert await coordinator._async_fetch_account() == ACCOUNT
+        down = await coordinator._async_fetch_account()
+    assert down.items() >= ACCOUNT.items()
+    assert down["account_portal_available"] is False
+    assert down["account_portal_error"]
+    assert down["account_portal_last_success"] == last_success
 
     assert "customer portal" in caplog.text
     assert "user@example.com" not in caplog.text
@@ -99,7 +110,33 @@ async def test_portal_outage_before_first_success_gives_no_account_data(
     monkeypatch.setattr(
         coordinator_module, "HepAccountClient", _client_returning(asyncio.TimeoutError())
     )
+    data = await coordinator._async_fetch_account()
+    assert "balance" not in data
+    assert data["account_portal_available"] is False
+    assert data["account_portal_last_success"] is None
+
+
+async def test_no_portal_login_means_no_portal_status() -> None:
+    coordinator = _coordinator()
+    coordinator.entry_data = {CONF_OMM: "0123456789"}
     assert await coordinator._async_fetch_account() == {}
+
+
+def test_projection_needs_the_account_balance() -> None:
+    month = {
+        "import_month_vt_kwh": 100,
+        "import_month_nt_kwh": 50,
+        "previous_month_period": "2026-11",
+    }
+    unknown = calculate_financial_projection(month)
+    assert unknown["projected_account_balance"] is None
+    assert unknown["projection_base_balance"] is None
+    # The month estimate does not need the balance.
+    assert unknown["estimated_month_result"] is not None
+
+    known = calculate_financial_projection({**month, "balance": 0})
+    assert known["projected_account_balance"] is not None
+    assert known["projection_base_balance"] == 0
 
 
 @pytest.mark.parametrize("status", [401, 403])

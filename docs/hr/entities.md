@@ -93,7 +93,7 @@ portal.
 | `sensor.hep_estimated_fixed_fees_this_month` | € | Mjesečne fiksne naknade (opskrba + mjerna usluga), bez PDV-a |
 | `sensor.hep_estimated_export_credit_this_month` | € | Procijenjena vrijednost viška energije |
 | `sensor.hep_estimated_month_result` | € | Višak − račun. Pozitivno povećava preplatu. |
-| `sensor.hep_projected_account_balance` | € | Stanje + neobračunat prethodni mjesec + rezultat ovog mjeseca |
+| `sensor.hep_projected_account_balance` | € | Stanje + neobračunat prethodni mjesec + rezultat ovog mjeseca. Nepoznato dok stanje računa nije poznato |
 
 ### Dijagnostička raščlamba
 
@@ -151,5 +151,6 @@ Svih pet ima iste atribute:
 | --- | --- |
 | `sensor.hep_data_date` | Datum zadnjih podataka s brojila |
 | `sensor.hep_last_update` | Vrijeme zadnjeg uspješnog osvježavanja |
+| `binary_sensor.hep_account_portal` | Povezanost: uključen kad je zadnji zahtjev prema portalu za račune (HEPI ili HEP Elektra) uspio. Postoji samo za unose s podešenom prijavom na portal. Atributi: `provider`, `error`, `last_checked`, `last_success`, `account_last_update`. Dok portal ne radi, senzori potrošnje se i dalje osvježavaju, a senzori računa zadržavaju zadnje vrijednosti. |
 | `sensor.hep_financial_debug` | Predviđeno stanje, s formulom i svim ulaznim vrijednostima kao atributima |
 | `sensor.hep_debug` | Vrijeme zadnjeg osvježavanja; atributi sadrže **sve** sirove podatke integracije, uključujući ID kupca i adresu. Ne zapisuju se u bazu povijesti. Korisno za otklanjanje problema – ne dijelite ga bez uklanjanja osobnih podataka. |
