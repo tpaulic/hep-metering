@@ -89,6 +89,9 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # HEP Elektra public price list, refreshed once a day.
         self._elektra_cjenik: dict[str, Any] | None = None
         self._elektra_cjenik_date: date | None = None
+        # Last account data fetched successfully; kept while the customer
+        # portal is down so that metering sensors keep working.
+        self._last_account: dict[str, Any] = {}
         # Set when HEP answers HTTP 429 (or 503 with Retry-After): no request
         # is sent before "paused_until". Consecutive limits double the wait.
         self._rate_limit: dict[str, Any] = hass.data.setdefault(
@@ -214,16 +217,49 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         try:
             if self.account_provider == ACCOUNT_PROVIDER_ELEKTRA:
-                return await HepElektraAccountClient(
+                account = await HepElektraAccountClient(
                     self.websession, username, password, self.entry_data.get(CONF_OMM)
                 ).fetch()
-            return await HepAccountClient(self.websession, username, password).fetch()
+            else:
+                account = await HepAccountClient(
+                    self.websession, username, password
+                ).fetch()
         except RuntimeError as err:
             # The portals answer a rejected login with HTTP 200 and an error
             # body, which the clients raise as RuntimeError.
             raise ConfigEntryAuthFailed(
                 "HEP customer portal login failed"
             ) from err
+        except aiohttp.ClientResponseError as err:
+            if err.status in (401, 403):
+                raise
+            return self._account_unavailable(f"HTTP {err.status}")
+        except (
+            aiohttp.ClientError,
+            asyncio.TimeoutError,
+            TypeError,
+            ValueError,
+            KeyError,
+        ) as err:
+            return self._account_unavailable(type(err).__name__)
+
+        self._last_account = account
+        return account
+
+    def _account_unavailable(self, reason: str) -> dict[str, Any]:
+        """Keep metering going when only the customer portal is down.
+
+        HEP Metering and the customer portals are separate services; one
+        being down must not make every sensor unavailable. The last account
+        data is kept: its ``account_last_update`` shows how old it is.
+        """
+        _LOGGER.warning(
+            "HEP customer portal (%s) is not available (%s); metering data is "
+            "updated, account data is kept from the last successful update",
+            self.account_provider,
+            reason,
+        )
+        return dict(self._last_account)
 
     async def _async_tariff(self, data: dict[str, Any]) -> HepTariff:
         """Return the tariff that matches the customer's supplier."""

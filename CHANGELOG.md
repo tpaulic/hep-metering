@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+* When the HEP customer portal (HEPI or HEP Elektra) is down or times out,
+  metering sensors keep updating instead of every sensor becoming
+  unavailable. Account sensors keep their last values (`account_last_update`
+  shows their age) and a warning is logged. Rejected credentials and rate
+  limits are handled as before.
+
 ## 1.4.0 - 2026-12-01
 
 ### Security
