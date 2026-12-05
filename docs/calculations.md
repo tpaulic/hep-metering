@@ -96,7 +96,9 @@ month if HEP has not billed it yet + estimated month result.
 The previous month counts as billed once the customer portal shows a bill for
 that period (see `sensor.hep_billing_status`). Until then its estimated result
 is still part of the projection, so the projected balance does not jump when
-the month changes.
+the month changes. HEPI dates a bill with the first day of the billed month
+(the 10/2026 bill: 1.10.2026, due 25.11.2026); HEP Elektra dates it with its
+due date in the following month, which the integration moves back a month.
 
 ## Prepayment forecast
 

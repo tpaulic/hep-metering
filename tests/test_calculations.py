@@ -124,3 +124,23 @@ def test_every_entity_has_a_translated_name_and_a_stable_entity_id() -> None:
     assert object_ids["last_surplus_amount"] == "hep_last_surplus_credit"
     assert object_ids["forecast_prepayment_runway"] == "hep_prepayment_runway"
     assert len(set(object_ids.values())) == len(object_ids)
+
+
+def test_device_name_has_no_trailing_space_from_the_hep_address() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.hep_metering.const import CONF_OMM, CONF_OMM_ADDRESS
+    from custom_components.hep_metering.entity import HepEntity
+
+    def _name(address):
+        entity = HepEntity.__new__(HepEntity)
+        entity.coordinator = SimpleNamespace(
+            entry_data={CONF_OMM: "0123456789", CONF_OMM_ADDRESS: address}
+        )
+        return entity.device_info["name"]
+
+    assert _name("10410 BUŠEVEC, STARA ULICA 11 ") == (
+        "HEP Metering - 10410 BUŠEVEC, STARA ULICA 11"
+    )
+    assert _name("   ") == "HEP Metering - 0123456789"
+    assert _name(None) == "HEP Metering - 0123456789"

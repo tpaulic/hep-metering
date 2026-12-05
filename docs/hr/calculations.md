@@ -97,7 +97,9 @@ ako ga HEP još nije obračunao + procijenjeni rezultat mjeseca.
 Prethodni mjesec smatra se obračunatim kad se na korisničkom portalu pojavi
 račun za to razdoblje (vidi `sensor.hep_billing_status`). Do tada je njegov
 procijenjeni rezultat još dio projekcije, pa predviđeno stanje ne skače na
-promjeni mjeseca.
+promjeni mjeseca. HEPI račun datira prvim danom obračunskog mjeseca (račun
+za 10/2026: 1.10.2026, dospijeće 25.11.2026); HEP Elektra ga datira rokom
+plaćanja u idućem mjesecu, koji integracija pomiče mjesec unatrag.
 
 ## Prognoza preplate
 

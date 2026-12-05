@@ -784,12 +784,43 @@ class HepAccountClient:
             raise HepDataError("Unexpected HEP account response")
         return data
 
-    async def fetch(self, now: datetime | None = None) -> dict[str, Any]:
-        token, customer_id = await self.login()
-        data = await self.get_balance(token, customer_id)
-        total = data.get("Total", {})
-        bills = data.get("Racuni", [])
-        payments = data.get("Uplate", [])
+    @staticmethod
+    def parse_balance(total: dict[str, Any]) -> float:
+        """Return the balance, positive for a prepayment, negative for debt.
+
+        ``Labela`` ("Preplata" / "Dug") and ``DugPreplata`` (1 for a
+        prepayment) say which it is, so the sign does not depend on whether
+        ``Iznos`` is sent signed or as an absolute amount (as HEP Elektra
+        does).
+        """
+        # Strict: a balance HEPI sends in an unexpected form must fail the
+        # account update, not read as 0.
+        amount = float(total.get("Iznos", 0))
+        label = str(total.get("Labela") or "").lower()
+        if "preplat" in label or total.get("DugPreplata") == 1:
+            return abs(amount)
+        if "dug" in label:
+            return -abs(amount)
+        return amount
+
+    @staticmethod
+    def parse_promet(data: dict[str, Any]) -> dict[str, Any]:
+        """Turn a HEPI promet response into the integration's account data.
+
+        - A bill row (``Racuni``) is dated with the first day of the billed
+          period: the 10/2026 bill has ``Datum`` 2026-10-01 and is due on
+          25.11.2026.
+        - A bill row without ``Opis`` is the bill; "Višak proizvedene
+          energije" is the surplus credit, with a negative ``Iznos``.
+        - The latest bill, surplus and payment are taken by date, not by
+          their place in the list.
+        """
+        total = data.get("Total") or {}
+        bills = data.get("Racuni") or []
+        payments = data.get("Uplate") or []
+
+        def _latest(rows: list[dict[str, Any]]) -> dict[str, Any]:
+            return max(rows, key=lambda row: str(row.get("Datum") or ""), default={})
 
         bill_periods = [
             period
@@ -799,33 +830,43 @@ class HepAccountClient:
             if period is not None
         ]
 
-        last_account_period = max(bill_periods) if bill_periods else None
-        last_bill = next(
-            (x for x in bills if not x.get("Opis") and x.get("Iznos", 0) > 0), {}
+        last_bill = _latest(
+            [x for x in bills if not x.get("Opis") and _amount(x.get("Iznos")) > 0]
         )
-        last_surplus = next(
-            (x for x in bills if x.get("Opis") == "Višak proizvedene energije"), {}
+        last_surplus = _latest(
+            [x for x in bills if x.get("Opis") == "Višak proizvedene energije"]
         )
-        last_payment = payments[0] if payments else {}
+        last_payment = _latest(payments)
+        balance = HepAccountClient.parse_balance(total)
 
         return {
-            "balance": round(float(total.get("Iznos", 0)), 2),
+            "balance": round(balance, 2),
             "label": total.get("Labela"),
-            "is_credit": total.get("DugPreplata") == 1.0,
+            "is_credit": balance > 0,
             "currency": total.get("Valuta", "€"),
-            "customer_id": total.get("KupacId", customer_id),
-            "account_last_billed_period": last_account_period,
-            "last_bill_amount": round(float(last_bill.get("Iznos", 0)), 2),
+            "account_last_billed_period": max(bill_periods) if bill_periods else None,
+            "last_bill_amount": round(_amount(last_bill.get("Iznos")), 2),
             "last_bill_date": last_bill.get("Datum"),
             "last_bill_due": last_bill.get("Dospijeva"),
             "last_bill_status": last_bill.get("StatusText"),
-            "last_surplus_amount": round(float(last_surplus.get("Iznos", 0)), 2),
+            "last_surplus_amount": round(_amount(last_surplus.get("Iznos")), 2),
             "last_surplus_date": last_surplus.get("Datum"),
-            "last_payment_amount": round(float(last_payment.get("Iznos", 0)), 2),
+            "last_payment_amount": round(_amount(last_payment.get("Iznos")), 2),
             "last_payment_date": last_payment.get("Datum"),
-            "account_provider": "hepi",
-            "account_last_update": _now_or(now).isoformat(timespec="seconds"),
         }
+
+    async def fetch(self, now: datetime | None = None) -> dict[str, Any]:
+        token, customer_id = await self.login()
+        data = await self.get_balance(token, customer_id)
+        result = self.parse_promet(data)
+        result.update(
+            {
+                "customer_id": (data.get("Total") or {}).get("KupacId", customer_id),
+                "account_provider": "hepi",
+                "account_last_update": _now_or(now).isoformat(timespec="seconds"),
+            }
+        )
+        return result
 
 
 def _amount(value: Any) -> float:

@@ -24,7 +24,9 @@ class HepEntity(CoordinatorEntity[HepDataCoordinator]):
     @property
     def device_info(self) -> dict[str, Any]:
         omm = self.coordinator.entry_data.get(CONF_OMM)
-        address = self.coordinator.entry_data.get(CONF_OMM_ADDRESS)
+        # HEP sends addresses with trailing spaces, which would end up
+        # doubled between the device name and every entity name.
+        address = (self.coordinator.entry_data.get(CONF_OMM_ADDRESS) or "").strip()
 
         return {
             "identifiers": {(DOMAIN, str(omm))},
