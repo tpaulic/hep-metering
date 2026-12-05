@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.2 - 2026-12-05
+
+### Fixed
+
+* 15-minute readings are assigned to VT/NT and to a day by the start of
+  their interval. HEP stamps each reading with the end of the interval,
+  so the quarter hour before VT started (06:45–07:00 in winter time) was
+  counted as VT, the last VT quarter hour (20:45–21:00) as NT, and the
+  reading at 00:00 as the next day. For one HEPI metering point this put
+  about 2 kWh a month into the wrong tariff (November 2026: VT 538.19 /
+  NT 460.47 kWh against 540 / 458 kWh on the meter register). Month totals
+  were not affected.
+
+### Added
+
+* Test fixture with the import register readings (VT/NT, 12/2025–11/2026)
+  of a HEPI metering point from the customer portal, which HEP bills.
+
 ## 1.5.1 - 2026-12-05
 
 ### Fixed
