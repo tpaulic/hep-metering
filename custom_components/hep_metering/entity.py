@@ -12,7 +12,10 @@ from .coordinator import HepDataCoordinator
 class HepEntity(CoordinatorEntity[HepDataCoordinator]):
     """Base entity grouped under the OMM-specific HEP device."""
 
-    _attr_has_entity_name = False
+    # Names come from the translations (translation_key) and are shown after
+    # the device name. Entity IDs are set by the platforms: the registry
+    # keeps existing ones, new ones match the IDs used before.
+    _attr_has_entity_name = True
 
     def __init__(self, coordinator: HepDataCoordinator, entry: ConfigEntry, key: str) -> None:
         super().__init__(coordinator)

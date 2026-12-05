@@ -32,7 +32,7 @@
   and enter the new password (see
   [Changing a password](configuration.md#changing-a-password)). When only
   the mojracun.hep.hr login is rejected, metering sensors keep updating, the
-  account sensors keep their last values and *HEP Account Portal* shows
+  account sensors keep their last values and `binary_sensor.hep_account_portal` shows
   `error: login_rejected`. The portal login is then retried once a day
   until you enter the new password, so a wrong password cannot lock the
   account.

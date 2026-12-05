@@ -35,6 +35,12 @@
 
 ### Changed
 
+* Entity names are translated (English and Croatian) and shown after the
+  device name, as Home Assistant recommends, e.g. *HEP Metering - <address>
+  Import this month* instead of *HEP Import This Month*. **Entity IDs do
+  not change**, also on new installs, so automations, dashboards and
+  history keep working. Names you changed yourself are kept. The daily
+  averages are now named *Import/Export daily average*.
 * The forecast's month-by-month table (`months`) and the attributes of
   *HEP Financial Debug* are no longer written to the history database.
   They are recalculated every hour; the summary values are still recorded.

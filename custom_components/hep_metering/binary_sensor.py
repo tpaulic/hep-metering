@@ -34,12 +34,13 @@ async def async_setup_entry(
 class HepPrepaymentSufficientBinarySensor(HepEntity, BinarySensorEntity):
     """On when the forecast balance stays non-negative until spring."""
 
-    _attr_name = "HEP Prepayment Sufficient"
+    _attr_translation_key = "prepayment_sufficient"
     # Recalculated every hour and large; the summary values are recorded.
     _unrecorded_attributes = frozenset({"months"})
 
     def __init__(self, coordinator: HepDataCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, "prepayment_sufficient")
+        self.entity_id = "binary_sensor.hep_prepayment_sufficient"
 
     @property
     def is_on(self) -> bool | None:
@@ -65,12 +66,13 @@ class HepAccountPortalBinarySensor(HepEntity, BinarySensorEntity):
     HEP Metering: when metering is down every sensor is unavailable anyway.
     """
 
-    _attr_name = "HEP Account Portal"
+    _attr_translation_key = "account_portal"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: HepDataCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, "account_portal")
+        self.entity_id = "binary_sensor.hep_account_portal"
 
     @property
     def is_on(self) -> bool | None:

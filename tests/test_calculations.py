@@ -92,3 +92,35 @@ def test_last_surplus_is_unknown_without_account_data() -> None:
     assert surplus.value_fn({}) is None
     assert surplus.value_fn({"last_surplus_amount": -23.25}) == 23.25
     assert surplus.value_fn({"last_surplus_amount": 0.0}) == 0.0
+
+
+def test_every_entity_has_a_translated_name_and_a_stable_entity_id() -> None:
+    import json
+    from pathlib import Path
+
+    from custom_components.hep_metering.binary_sensor import (
+        HepAccountPortalBinarySensor,
+        HepPrepaymentSufficientBinarySensor,
+    )
+    from custom_components.hep_metering.entity import HepEntity
+    from custom_components.hep_metering.sensor import SENSORS
+
+    assert HepEntity.__new__(HepEntity).has_entity_name is True
+    translations = Path("custom_components/hep_metering/translations")
+    for lang in ("en", "hr"):
+        entity = json.loads((translations / f"{lang}.json").read_text())["entity"]
+        for description in SENSORS:
+            assert entity["sensor"][description.translation_key]["name"], (
+                lang,
+                description.key,
+            )
+        for cls in (HepPrepaymentSufficientBinarySensor, HepAccountPortalBinarySensor):
+            key = cls.__new__(cls).translation_key
+            assert entity["binary_sensor"][key]["name"]
+
+    # Entity IDs from before the names were translated.
+    object_ids = {d.key: d.object_id for d in SENSORS}
+    assert object_ids["import_this_month"] == "hep_import_this_month"
+    assert object_ids["last_surplus_amount"] == "hep_last_surplus_credit"
+    assert object_ids["forecast_prepayment_runway"] == "hep_prepayment_runway"
+    assert len(set(object_ids.values())) == len(object_ids)

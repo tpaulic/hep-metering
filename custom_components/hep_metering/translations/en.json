@@ -102,5 +102,167 @@
       "untrusted_api_url": "Only an HTTPS address on mjerenje.hep.hr is allowed, because the HEP Metering login is sent to it.",
       "rate_limited": "HEP is temporarily limiting requests. Please try again later."
     }
+  },
+  "entity": {
+    "sensor": {
+      "financial_debug": {
+        "name": "Financial debug"
+      },
+      "billing_validation": {
+        "name": "Billing validation"
+      },
+      "billing_status": {
+        "name": "Billing status"
+      },
+      "debug": {
+        "name": "Debug"
+      },
+      "last_complete_day": {
+        "name": "Last complete day"
+      },
+      "data_date": {
+        "name": "Data date"
+      },
+      "last_update": {
+        "name": "Last update"
+      },
+      "import_last_complete_day": {
+        "name": "Import last complete day"
+      },
+      "export_last_complete_day": {
+        "name": "Export last complete day"
+      },
+      "net_last_complete_day": {
+        "name": "Net last complete day"
+      },
+      "import_last_complete_day_vt": {
+        "name": "Import last complete day VT"
+      },
+      "import_last_complete_day_nt": {
+        "name": "Import last complete day NT"
+      },
+      "export_last_complete_day_vt": {
+        "name": "Export last complete day VT"
+      },
+      "export_last_complete_day_nt": {
+        "name": "Export last complete day NT"
+      },
+      "import_this_month": {
+        "name": "Import this month"
+      },
+      "export_this_month": {
+        "name": "Export this month"
+      },
+      "net_this_month": {
+        "name": "Net this month"
+      },
+      "import_month_vt": {
+        "name": "Import month VT"
+      },
+      "import_month_nt": {
+        "name": "Import month NT"
+      },
+      "export_month_vt": {
+        "name": "Export month VT"
+      },
+      "export_month_nt": {
+        "name": "Export month NT"
+      },
+      "import_monthly_average": {
+        "name": "Import daily average"
+      },
+      "export_monthly_average": {
+        "name": "Export daily average"
+      },
+      "account_balance": {
+        "name": "Account balance"
+      },
+      "last_bill_amount": {
+        "name": "Last bill amount"
+      },
+      "last_surplus_amount": {
+        "name": "Last surplus credit"
+      },
+      "last_payment_amount": {
+        "name": "Last payment amount"
+      },
+      "estimated_import_cost_this_month": {
+        "name": "Estimated import cost this month"
+      },
+      "estimated_export_credit_this_month": {
+        "name": "Estimated export credit this month"
+      },
+      "estimated_fixed_fees_this_month": {
+        "name": "Estimated fixed fees this month"
+      },
+      "estimated_bill_total_this_month": {
+        "name": "Estimated bill total this month"
+      },
+      "estimated_supply_total_this_month": {
+        "name": "Estimated supply total this month"
+      },
+      "estimated_network_total_this_month": {
+        "name": "Estimated network total this month"
+      },
+      "estimated_vat_this_month": {
+        "name": "Estimated VAT this month"
+      },
+      "financial_breakdown": {
+        "name": "Financial breakdown"
+      },
+      "estimated_supply_energy_cost_this_month": {
+        "name": "Estimated supply energy cost this month"
+      },
+      "estimated_distribution_cost_this_month": {
+        "name": "Estimated distribution cost this month"
+      },
+      "estimated_transmission_cost_this_month": {
+        "name": "Estimated transmission cost this month"
+      },
+      "estimated_metering_fee_this_month": {
+        "name": "Estimated metering fee this month"
+      },
+      "estimated_renewable_fee_this_month": {
+        "name": "Estimated renewable fee this month"
+      },
+      "estimated_solidarity_fee_this_month": {
+        "name": "Estimated solidarity fee this month"
+      },
+      "estimated_solidarity_discount_this_month": {
+        "name": "Estimated solidarity discount this month"
+      },
+      "billed_import_total_kwh_this_month": {
+        "name": "Billed import total this month"
+      },
+      "surplus_export_total_kwh_this_month": {
+        "name": "Surplus export total this month"
+      },
+      "estimated_month_result": {
+        "name": "Estimated month result"
+      },
+      "projected_account_balance": {
+        "name": "Projected account balance"
+      },
+      "forecast_balance_at_spring": {
+        "name": "Forecast balance at spring"
+      },
+      "forecast_prepayment_runway": {
+        "name": "Prepayment runway"
+      },
+      "forecast_required_monthly_payment": {
+        "name": "Required monthly payment"
+      },
+      "forecast_required_one_time_payment": {
+        "name": "Required one-time payment"
+      }
+    },
+    "binary_sensor": {
+      "prepayment_sufficient": {
+        "name": "Prepayment sufficient"
+      },
+      "account_portal": {
+        "name": "Account portal"
+      }
+    }
   }
 }

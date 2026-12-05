@@ -4,7 +4,9 @@
 
 Svako mjerno mjesto je jedan uređaj, **HEP Metering - &lt;adresa&gt;**. ID-jevi
 entiteta ispod su oni koje Home Assistant stvori za prvo mjerno mjesto; drugo
-dobiva nastavak `_2` i tako dalje. Nazivi entiteta su na engleskom.
+dobiva nastavak `_2` i tako dalje. Nazivi entiteta prikazuju se iza naziva
+uređaja (npr. *HEP Metering - &lt;adresa&gt; Preuzeto ovaj mjesec*) i
+prevedeni su na jezik Home Assistanta (hrvatski ili engleski).
 
 Pojmovi:
 

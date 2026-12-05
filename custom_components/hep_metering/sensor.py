@@ -22,6 +22,9 @@ from .entity import HepEntity, forecast_value, prepayment_forecast_attrs
 
 @dataclass(frozen=True, kw_only=True)
 class HepSensorEntityDescription(SensorEntityDescription):
+    # Entity ID (without "sensor.") used since before entity names were
+    # translated; kept so new installs get the IDs the docs use.
+    object_id: str
     value_fn: Callable[[dict[str, Any]], Any]
     attr_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
@@ -292,7 +295,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
 
     HepSensorEntityDescription(
         key="financial_debug",
-        name="HEP Financial Debug",
+        translation_key="financial_debug",
+        object_id="hep_financial_debug",
         icon="mdi:calculator-variant",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.get("projected_account_balance"),
@@ -334,7 +338,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="billing_validation",
-        name="HEP Billing Validation",
+        translation_key="billing_validation",
+        object_id="hep_billing_validation",
         icon="mdi:check-decagram",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_billing_validation_state,
@@ -342,7 +347,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="billing_status",
-        name="HEP Billing Status",
+        translation_key="billing_status",
+        object_id="hep_billing_status",
         icon="mdi:file-clock",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_billing_status_state,
@@ -350,7 +356,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="debug",
-        name="HEP Debug",
+        translation_key="debug",
+        object_id="hep_debug",
         icon="mdi:bug-check",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.get("last_update"),
@@ -358,21 +365,24 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="last_complete_day",
-        name="HEP Last Complete Day",
+        translation_key="last_complete_day",
+        object_id="hep_last_complete_day",
         icon="mdi:calendar-check",
         value_fn=lambda d: d.get("date"),
         attr_fn=_last_complete_day_attrs,
     ),
     HepSensorEntityDescription(
         key="data_date",
-        name="HEP Data Date",
+        translation_key="data_date",
+        object_id="hep_data_date",
         icon="mdi:calendar-check",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.get("date"),
     ),
     HepSensorEntityDescription(
         key="last_update",
-        name="HEP Last Update",
+        translation_key="last_update",
+        object_id="hep_last_update",
         icon="mdi:update",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.get("last_update"),
@@ -383,7 +393,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     # only accepts for totals (and the Energy dashboard must not use these).
     HepSensorEntityDescription(
         key="import_last_complete_day",
-        name="HEP Import Last Complete Day",
+        translation_key="import_last_complete_day",
+        object_id="hep_import_last_complete_day",
         icon="mdi:transmission-tower-import",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -391,7 +402,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="export_last_complete_day",
-        name="HEP Export Last Complete Day",
+        translation_key="export_last_complete_day",
+        object_id="hep_export_last_complete_day",
         icon="mdi:transmission-tower-export",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -399,7 +411,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="net_last_complete_day",
-        name="HEP Net Last Complete Day",
+        translation_key="net_last_complete_day",
+        object_id="hep_net_last_complete_day",
         icon="mdi:scale-balance",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -407,7 +420,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="import_last_complete_day_vt",
-        name="HEP Import Last Complete Day VT",
+        translation_key="import_last_complete_day_vt",
+        object_id="hep_import_last_complete_day_vt",
         icon="mdi:white-balance-sunny",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -415,7 +429,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="import_last_complete_day_nt",
-        name="HEP Import Last Complete Day NT",
+        translation_key="import_last_complete_day_nt",
+        object_id="hep_import_last_complete_day_nt",
         icon="mdi:weather-night",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -423,7 +438,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="export_last_complete_day_vt",
-        name="HEP Export Last Complete Day VT",
+        translation_key="export_last_complete_day_vt",
+        object_id="hep_export_last_complete_day_vt",
         icon="mdi:white-balance-sunny",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -431,7 +447,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="export_last_complete_day_nt",
-        name="HEP Export Last Complete Day NT",
+        translation_key="export_last_complete_day_nt",
+        object_id="hep_export_last_complete_day_nt",
         icon="mdi:weather-night",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
@@ -441,7 +458,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     # Current month
     HepSensorEntityDescription(
         key="import_this_month",
-        name="HEP Import This Month",
+        translation_key="import_this_month",
+        object_id="hep_import_this_month",
         icon="mdi:transmission-tower-import",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
@@ -450,7 +468,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="export_this_month",
-        name="HEP Export This Month",
+        translation_key="export_this_month",
+        object_id="hep_export_this_month",
         icon="mdi:transmission-tower-export",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
@@ -459,14 +478,16 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="net_this_month",
-        name="HEP Net This Month",
+        translation_key="net_this_month",
+        object_id="hep_net_this_month",
         icon="mdi:scale-balance",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         value_fn=lambda d: d.get("net_month_kwh"),
     ),
     HepSensorEntityDescription(
         key="import_month_vt",
-        name="HEP Import Month VT",
+        translation_key="import_month_vt",
+        object_id="hep_import_month_vt",
         icon="mdi:white-balance-sunny",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
@@ -475,7 +496,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="import_month_nt",
-        name="HEP Import Month NT",
+        translation_key="import_month_nt",
+        object_id="hep_import_month_nt",
         icon="mdi:weather-night",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
@@ -484,7 +506,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="export_month_vt",
-        name="HEP Export Month VT",
+        translation_key="export_month_vt",
+        object_id="hep_export_month_vt",
         icon="mdi:white-balance-sunny",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
@@ -493,7 +516,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="export_month_nt",
-        name="HEP Export Month NT",
+        translation_key="export_month_nt",
+        object_id="hep_export_month_nt",
         icon="mdi:weather-night",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
@@ -502,14 +526,16 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="import_monthly_average",
-        name="HEP Import Monthly Average",
+        translation_key="import_monthly_average",
+        object_id="hep_import_monthly_average",
         icon="mdi:chart-line",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         value_fn=lambda d: d.get("import_monthly_average"),
     ),
     HepSensorEntityDescription(
         key="export_monthly_average",
-        name="HEP Export Monthly Average",
+        translation_key="export_monthly_average",
+        object_id="hep_export_monthly_average",
         icon="mdi:chart-line",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         value_fn=lambda d: d.get("export_monthly_average"),
@@ -518,7 +544,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     # Account and billing
     HepSensorEntityDescription(
         key="account_balance",
-        name="HEP Account Balance",
+        translation_key="account_balance",
+        object_id="hep_account_balance",
         icon="mdi:cash",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -527,7 +554,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="last_bill_amount",
-        name="HEP Last Bill Amount",
+        translation_key="last_bill_amount",
+        object_id="hep_last_bill_amount",
         icon="mdi:receipt-text",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -535,7 +563,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="last_surplus_amount",
-        name="HEP Last Surplus Credit",
+        translation_key="last_surplus_amount",
+        object_id="hep_last_surplus_credit",
         icon="mdi:solar-power",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -547,7 +576,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="last_payment_amount",
-        name="HEP Last Payment Amount",
+        translation_key="last_payment_amount",
+        object_id="hep_last_payment_amount",
         icon="mdi:cash-clock",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -557,7 +587,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     # Financial projection
     HepSensorEntityDescription(
         key="estimated_import_cost_this_month",
-        name="HEP Estimated Import Cost This Month",
+        translation_key="estimated_import_cost_this_month",
+        object_id="hep_estimated_import_cost_this_month",
         icon="mdi:cash-minus",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -565,7 +596,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_export_credit_this_month",
-        name="HEP Estimated Export Credit This Month",
+        translation_key="estimated_export_credit_this_month",
+        object_id="hep_estimated_export_credit_this_month",
         icon="mdi:cash-plus",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -573,7 +605,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_fixed_fees_this_month",
-        name="HEP Estimated Fixed Fees This Month",
+        translation_key="estimated_fixed_fees_this_month",
+        object_id="hep_estimated_fixed_fees_this_month",
         icon="mdi:receipt-text-outline",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -582,7 +615,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
 
     HepSensorEntityDescription(
         key="estimated_bill_total_this_month",
-        name="HEP Estimated Bill Total This Month",
+        translation_key="estimated_bill_total_this_month",
+        object_id="hep_estimated_bill_total_this_month",
         icon="mdi:receipt-text-check",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -590,7 +624,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_supply_total_this_month",
-        name="HEP Estimated Supply Total This Month",
+        translation_key="estimated_supply_total_this_month",
+        object_id="hep_estimated_supply_total_this_month",
         icon="mdi:flash",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -598,7 +633,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_network_total_this_month",
-        name="HEP Estimated Network Total This Month",
+        translation_key="estimated_network_total_this_month",
+        object_id="hep_estimated_network_total_this_month",
         icon="mdi:transmission-tower",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -606,7 +642,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_vat_this_month",
-        name="HEP Estimated VAT This Month",
+        translation_key="estimated_vat_this_month",
+        object_id="hep_estimated_vat_this_month",
         icon="mdi:percent",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -615,7 +652,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
 
     HepSensorEntityDescription(
         key="financial_breakdown",
-        name="HEP Financial Breakdown",
+        translation_key="financial_breakdown",
+        object_id="hep_financial_breakdown",
         icon="mdi:format-list-bulleted-type",
         entity_category=EntityCategory.DIAGNOSTIC,
         native_unit_of_measurement="€",
@@ -625,7 +663,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_supply_energy_cost_this_month",
-        name="HEP Estimated Supply Energy Cost This Month",
+        translation_key="estimated_supply_energy_cost_this_month",
+        object_id="hep_estimated_supply_energy_cost_this_month",
         icon="mdi:flash",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -634,7 +673,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_distribution_cost_this_month",
-        name="HEP Estimated Distribution Cost This Month",
+        translation_key="estimated_distribution_cost_this_month",
+        object_id="hep_estimated_distribution_cost_this_month",
         icon="mdi:transmission-tower",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -643,7 +683,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_transmission_cost_this_month",
-        name="HEP Estimated Transmission Cost This Month",
+        translation_key="estimated_transmission_cost_this_month",
+        object_id="hep_estimated_transmission_cost_this_month",
         icon="mdi:transmission-tower",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -652,7 +693,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_metering_fee_this_month",
-        name="HEP Estimated Metering Fee This Month",
+        translation_key="estimated_metering_fee_this_month",
+        object_id="hep_estimated_metering_fee_this_month",
         icon="mdi:counter",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -661,7 +703,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_renewable_fee_this_month",
-        name="HEP Estimated Renewable Fee This Month",
+        translation_key="estimated_renewable_fee_this_month",
+        object_id="hep_estimated_renewable_fee_this_month",
         icon="mdi:leaf",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -670,7 +713,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_solidarity_fee_this_month",
-        name="HEP Estimated Solidarity Fee This Month",
+        translation_key="estimated_solidarity_fee_this_month",
+        object_id="hep_estimated_solidarity_fee_this_month",
         icon="mdi:hand-heart",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -679,7 +723,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_solidarity_discount_this_month",
-        name="HEP Estimated Solidarity Discount This Month",
+        translation_key="estimated_solidarity_discount_this_month",
+        object_id="hep_estimated_solidarity_discount_this_month",
         icon="mdi:cash-refund",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -688,7 +733,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="billed_import_total_kwh_this_month",
-        name="HEP Billed Import Total This Month",
+        translation_key="billed_import_total_kwh_this_month",
+        object_id="hep_billed_import_total_this_month",
         icon="mdi:transmission-tower-import",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -696,7 +742,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="surplus_export_total_kwh_this_month",
-        name="HEP Surplus Export Total This Month",
+        translation_key="surplus_export_total_kwh_this_month",
+        object_id="hep_surplus_export_total_this_month",
         icon="mdi:transmission-tower-export",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -704,7 +751,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="estimated_month_result",
-        name="HEP Estimated Month Result",
+        translation_key="estimated_month_result",
+        object_id="hep_estimated_month_result",
         icon="mdi:cash-sync",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -712,7 +760,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="projected_account_balance",
-        name="HEP Projected Account Balance",
+        translation_key="projected_account_balance",
+        object_id="hep_projected_account_balance",
         icon="mdi:cash-check",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -722,7 +771,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     # Prepayment forecast
     HepSensorEntityDescription(
         key="forecast_balance_at_spring",
-        name="HEP Forecast Balance At Spring",
+        translation_key="forecast_balance_at_spring",
+        object_id="hep_forecast_balance_at_spring",
         icon="mdi:weather-sunny-alert",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -731,7 +781,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="forecast_prepayment_runway",
-        name="HEP Prepayment Runway",
+        translation_key="forecast_prepayment_runway",
+        object_id="hep_prepayment_runway",
         icon="mdi:calendar-clock",
         native_unit_of_measurement="months",
         value_fn=lambda d: forecast_value(d, "forecast_runway_months"),
@@ -739,7 +790,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="forecast_required_monthly_payment",
-        name="HEP Required Monthly Payment",
+        translation_key="forecast_required_monthly_payment",
+        object_id="hep_required_monthly_payment",
         icon="mdi:cash-plus",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -748,7 +800,8 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
     HepSensorEntityDescription(
         key="forecast_required_one_time_payment",
-        name="HEP Required One-Time Payment",
+        translation_key="forecast_required_one_time_payment",
+        object_id="hep_required_one_time_payment",
         icon="mdi:cash-fast",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
@@ -772,7 +825,8 @@ class HepSensor(HepEntity, SensorEntity):
     def __init__(self, coordinator: HepDataCoordinator, entry: ConfigEntry, description: HepSensorEntityDescription) -> None:
         super().__init__(coordinator, entry, description.key)
         self.entity_description = description
-        self._attr_name = description.name
+        # Only a suggestion: an entity already in the registry keeps its ID.
+        self.entity_id = f"sensor.{description.object_id}"
 
     @property
     def icon(self) -> str | None:

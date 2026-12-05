@@ -102,5 +102,167 @@
       "untrusted_api_url": "Dopuštena je samo HTTPS adresa na mjerenje.hep.hr, jer se na nju šalje prijava za HEP mjerenje.",
       "rate_limited": "HEP trenutno ograničava broj zahtjeva. Pokušajte ponovno kasnije."
     }
+  },
+  "entity": {
+    "sensor": {
+      "financial_debug": {
+        "name": "Financijski debug"
+      },
+      "billing_validation": {
+        "name": "Provjera računa"
+      },
+      "billing_status": {
+        "name": "Status računa"
+      },
+      "debug": {
+        "name": "Debug"
+      },
+      "last_complete_day": {
+        "name": "Zadnji potpuni dan"
+      },
+      "data_date": {
+        "name": "Datum podataka"
+      },
+      "last_update": {
+        "name": "Zadnje ažuriranje"
+      },
+      "import_last_complete_day": {
+        "name": "Preuzeto zadnji potpuni dan"
+      },
+      "export_last_complete_day": {
+        "name": "Predano zadnji potpuni dan"
+      },
+      "net_last_complete_day": {
+        "name": "Neto zadnji potpuni dan"
+      },
+      "import_last_complete_day_vt": {
+        "name": "Preuzeto zadnji potpuni dan VT"
+      },
+      "import_last_complete_day_nt": {
+        "name": "Preuzeto zadnji potpuni dan NT"
+      },
+      "export_last_complete_day_vt": {
+        "name": "Predano zadnji potpuni dan VT"
+      },
+      "export_last_complete_day_nt": {
+        "name": "Predano zadnji potpuni dan NT"
+      },
+      "import_this_month": {
+        "name": "Preuzeto ovaj mjesec"
+      },
+      "export_this_month": {
+        "name": "Predano ovaj mjesec"
+      },
+      "net_this_month": {
+        "name": "Neto ovaj mjesec"
+      },
+      "import_month_vt": {
+        "name": "Preuzeto ovaj mjesec VT"
+      },
+      "import_month_nt": {
+        "name": "Preuzeto ovaj mjesec NT"
+      },
+      "export_month_vt": {
+        "name": "Predano ovaj mjesec VT"
+      },
+      "export_month_nt": {
+        "name": "Predano ovaj mjesec NT"
+      },
+      "import_monthly_average": {
+        "name": "Prosječno dnevno preuzimanje"
+      },
+      "export_monthly_average": {
+        "name": "Prosječna dnevna predaja"
+      },
+      "account_balance": {
+        "name": "Stanje računa"
+      },
+      "last_bill_amount": {
+        "name": "Iznos zadnjeg računa"
+      },
+      "last_surplus_amount": {
+        "name": "Zadnji iznos za višak energije"
+      },
+      "last_payment_amount": {
+        "name": "Iznos zadnje uplate"
+      },
+      "estimated_import_cost_this_month": {
+        "name": "Procijenjeni trošak preuzimanja ovaj mjesec"
+      },
+      "estimated_export_credit_this_month": {
+        "name": "Procijenjeni iznos za višak ovaj mjesec"
+      },
+      "estimated_fixed_fees_this_month": {
+        "name": "Procijenjene fiksne naknade ovaj mjesec"
+      },
+      "estimated_bill_total_this_month": {
+        "name": "Procijenjeni iznos računa ovaj mjesec"
+      },
+      "estimated_supply_total_this_month": {
+        "name": "Procijenjena opskrba ukupno ovaj mjesec"
+      },
+      "estimated_network_total_this_month": {
+        "name": "Procijenjena mrežarina ukupno ovaj mjesec"
+      },
+      "estimated_vat_this_month": {
+        "name": "Procijenjeni PDV ovaj mjesec"
+      },
+      "financial_breakdown": {
+        "name": "Financijska razrada"
+      },
+      "estimated_supply_energy_cost_this_month": {
+        "name": "Procijenjeni trošak energije ovaj mjesec"
+      },
+      "estimated_distribution_cost_this_month": {
+        "name": "Procijenjeni trošak distribucije ovaj mjesec"
+      },
+      "estimated_transmission_cost_this_month": {
+        "name": "Procijenjeni trošak prijenosa ovaj mjesec"
+      },
+      "estimated_metering_fee_this_month": {
+        "name": "Procijenjena naknada za mjernu uslugu ovaj mjesec"
+      },
+      "estimated_renewable_fee_this_month": {
+        "name": "Procijenjena naknada za OIE ovaj mjesec"
+      },
+      "estimated_solidarity_fee_this_month": {
+        "name": "Procijenjena solidarna naknada ovaj mjesec"
+      },
+      "estimated_solidarity_discount_this_month": {
+        "name": "Procijenjeni popust solidarne naknade ovaj mjesec"
+      },
+      "billed_import_total_kwh_this_month": {
+        "name": "Obračunato preuzimanje ovaj mjesec"
+      },
+      "surplus_export_total_kwh_this_month": {
+        "name": "Višak predane energije ovaj mjesec"
+      },
+      "estimated_month_result": {
+        "name": "Procijenjeni rezultat mjeseca"
+      },
+      "projected_account_balance": {
+        "name": "Predviđeno stanje računa"
+      },
+      "forecast_balance_at_spring": {
+        "name": "Prognoza stanja na proljeće"
+      },
+      "forecast_prepayment_runway": {
+        "name": "Trajanje preplate"
+      },
+      "forecast_required_monthly_payment": {
+        "name": "Potrebna mjesečna uplata"
+      },
+      "forecast_required_one_time_payment": {
+        "name": "Potrebna jednokratna uplata"
+      }
+    },
+    "binary_sensor": {
+      "prepayment_sufficient": {
+        "name": "Preplata dovoljna"
+      },
+      "account_portal": {
+        "name": "Portal za račune"
+      }
+    }
   }
 }

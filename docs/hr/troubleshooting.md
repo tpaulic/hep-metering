@@ -34,8 +34,8 @@ Poruke su navedene kako se prikazuju kad je Home Assistant na hrvatskom.
   potrebnoj ponovnoj prijavi u **Postavke → Uređaji i usluge** i upišite novu
   lozinku (vidi [Promjena lozinke](configuration.md#promjena-lozinke)). Ako
   je odbijena samo prijava na mojracun.hep.hr, senzori potrošnje se i dalje
-  osvježavaju, senzori računa zadržavaju zadnje vrijednosti, a *HEP Account
-  Portal* pokazuje `error: login_rejected`. Prijava na portal tada se
+  osvježavaju, senzori računa zadržavaju zadnje vrijednosti, a `binary_sensor.hep_account_portal`
+  pokazuje `error: login_rejected`. Prijava na portal tada se
   ponovno pokušava jednom dnevno dok ne upišete novu lozinku, kako pogrešna
   lozinka ne bi zaključala račun.
 

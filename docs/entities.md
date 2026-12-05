@@ -4,7 +4,9 @@
 
 Every metering point is one device, **HEP Metering - &lt;address&gt;**. The
 entity IDs below are what Home Assistant creates for the first metering point;
-a second one gets a `_2` suffix, and so on.
+a second one gets a `_2` suffix, and so on. Entity names are shown after the
+device name (e.g. *HEP Metering - &lt;address&gt; Import this month*) and are
+translated into the Home Assistant language (English or Croatian).
 
 Terms used below:
 
