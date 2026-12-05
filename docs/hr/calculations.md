@@ -13,6 +13,7 @@ pokazuje [senzor provjere računa](entities.md#status-obračuna-dijagnostika).
 | mjerenje.hep.hr | Četvrtsatna očitanja preuzete i predane energije za tekući i prethodni mjesec | Svaki sat |
 | mjerenje.hep.hr | Mjesečni zbrojevi za zadnjih 12 mjeseci (za prognozu) | Jednom; prošli mjeseci ostaju u memoriji do ponovnog pokretanja Home Assistanta |
 | mojracun.hep.hr (HEPI) | Stanje, računi, višak energije, uplate | Svaki sat |
+| mojracun.hep.hr (HEPI) | Tarifni model, obračunati kWh po mjesecu, očitanja brojila | Jednom dnevno |
 | mojracun.hep.hr (HEP Elektra) | Stanje, računi, uplate, tarifni model | Svaki sat |
 | Javni cjenik HEP Elektre | Cijene energije i mrežarine (mrežarina, OIE i PDV i za HEPI) | Jednom dnevno |
 | Javni HEPI cjenik (hepi.hep.hr) | HEPI cijene energije i mjesečna naknada za opskrbu | Jednom dnevno |
@@ -40,7 +41,8 @@ Tarifa ovisi o korisničkom portalu:
 
 | Portal | Korištena tarifa | Cijene | Izvor | Cijene na dan |
 | --- | --- | --- | --- | --- |
-| Nije postavljen ili HEPI | HEPI Bijeli (HEPI ne javlja tarifni model) | Energija i naknada za opskrbu: javni HEPI cjenik (CSV), dohvaća se jednom dnevno | [HEPI cjenik](https://hepi.hep.hr/sto-je-hepi/hepi-cjenik-74/74) (javno, bez prijave) | Dan zadnjeg uspješnog dohvata |
+| HEPI | Vaš tarifni model s portala: HEPI Bijeli ili Plavi | Energija i naknada za opskrbu: javni HEPI cjenik (CSV), dohvaća se jednom dnevno | [HEPI cjenik](https://hepi.hep.hr/sto-je-hepi/hepi-cjenik-74/74) (javno, bez prijave) | Dan zadnjeg uspješnog dohvata |
+| Nije postavljen | HEPI Bijeli | kao gore | kao gore | kao gore |
 | HEPI, cjenik nedostupan | kao gore | Ugrađena kopija tog cjenika | kao gore | 2026-12-03 |
 | HEP Elektra | Vaš tarifni model: Plavi, Bijeli ili Crveni | Javni cjenik HEP Elektre, dohvaća se jednom dnevno | [`obracun/cjenik`](https://mojracun.hep.hr/elektra/v1/api/obracun/cjenik) (javno, bez prijave) | Dan zadnjeg uspješnog dohvata |
 | HEP Elektra, cjenik nedostupan | kao gore | Ugrađena kopija tog cjenika | kao gore | 2026-11-30 |

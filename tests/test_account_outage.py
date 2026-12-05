@@ -55,6 +55,8 @@ def _coordinator(provider: str = ACCOUNT_PROVIDER_HEPI) -> HepDataCoordinator:
     coordinator._last_account = {}
     coordinator._account_last_success = None
     coordinator._account_login_rejected_at = None
+    coordinator._account_consumption = {}
+    coordinator._account_consumption_date = None
     coordinator.hass = None
     coordinator.reauth_requests = 0
 

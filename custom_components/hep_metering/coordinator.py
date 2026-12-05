@@ -32,6 +32,7 @@ from .calculations import (
     FORECAST_HORIZON_MONTHS,
     calculate_financial_projection,
     calculate_prepayment_forecast,
+    compare_with_hep_kwh,
 )
 from .const import (
     ACCOUNT_PROVIDER_ELEKTRA,
@@ -114,6 +115,10 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._account_last_success: str | None = None
         # When the customer portal last rejected the login (UTC).
         self._account_login_rejected_at: datetime | None = None
+        # HEPI tariff model and kWh data (billed, meter register), which
+        # change at most once a day; fetched daily and kept in between.
+        self._account_consumption: dict[str, Any] = {}
+        self._account_consumption_date: date | None = None
         # Set when HEP answers HTTP 429 (or 503 with Retry-After): no request
         # is sent before "paused_until". Consecutive limits double the wait.
         self._rate_limit: dict[str, Any] = hass.data.setdefault(
@@ -245,9 +250,26 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.websession, username, password, self.entry_data.get(CONF_OMM)
                 ).fetch(_local_now())
             else:
+                now = _local_now()
+                with_consumption = self._account_consumption_date != now.date()
                 account = await HepAccountClient(
-                    self.websession, username, password
-                ).fetch(_local_now())
+                    self.websession, username, password, self.entry_data.get(CONF_OMM)
+                ).fetch(now, with_consumption=with_consumption)
+                if with_consumption:
+                    # Also after a failure: tried again tomorrow, not hourly.
+                    self._account_consumption_date = now.date()
+                    if "account_billed_kwh" in account:
+                        self._account_consumption = {
+                            key: account[key]
+                            for key in (
+                                "account_tariff_model",
+                                "account_tariff_count",
+                                "account_billed_kwh",
+                                "account_register_import_kwh",
+                            )
+                            if key in account
+                        }
+                account = {**self._account_consumption, **account}
         except HepLoginRejectedError:
             return self._account_login_rejected()
         except aiohttp.ClientResponseError as err:
@@ -449,4 +471,5 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         )
         data["forecast_has_account_data"] = "balance" in data
+        data["kwh_check"] = compare_with_hep_kwh(data, history, tariff)
         return data

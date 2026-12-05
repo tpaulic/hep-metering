@@ -1,0 +1,25 @@
+{
+  "_source": "GET mojracun.hep.hr/hepi/api/kupci, 5.12.2026; personal data replaced with XXX.",
+  "XXX": {
+    "KupacId": "XXX",
+    "Mail": "XXX",
+    "Sifra": "XXX",
+    "Naziv": "XXX",
+    "Adresa": "XXX",
+    "Oib": "XXX",
+    "TarifniModel": "hepi bijeli",
+    "BrojTarifa": 2,
+    "Bodovi": 2182,
+    "Klub": 1,
+    "Master": "XXX",
+    "UgovorOd": "2023-07-01T02:00:00+02:00",
+    "UgovorDo": "0001-01-01T00:00:00",
+    "Ugovor": "XXX",
+    "UgovorBroj": "XXX",
+    "Omm": "XXX",
+    "AdresaOmm": "XXX",
+    "RacunMail": "XXX",
+    "SamoOcitac": 0,
+    "Proizvodnja": 0
+  }
+}

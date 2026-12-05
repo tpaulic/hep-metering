@@ -474,3 +474,105 @@ def calculate_prepayment_forecast(
         "forecast_history_months_used": history_months_used,
         "forecast_months": months,
     }
+
+
+# Meter register readings are whole kWh, so a month's register import can
+# be up to 1 kWh off; billed kWh net two such registers per tariff.
+REGISTER_TOLERANCE_KWH = 1.0
+BILLED_TOLERANCE_KWH = 2.0
+
+
+def _latest_common(hep: dict[str, Any], history: dict[str, dict[str, Any]]) -> str | None:
+    periods = [p for p in hep if _has_history(history.get(p))]
+    return max(periods) if periods else None
+
+
+def _kwh_diff(
+    hep: dict[str, float], estimated_vt: float, estimated_nt: float, per_tariff: bool
+) -> dict[str, Any]:
+    """Compare HEP's kWh with the integration's, per tariff when both split."""
+    hep_total = hep.get("vt", 0.0) + hep.get("nt", 0.0) + hep.get("jt", 0.0)
+    estimated_total = estimated_vt + estimated_nt
+    result: dict[str, Any] = {
+        "hep_total": round(hep_total, 3),
+        "estimated_total": round(estimated_total, 3),
+        "diff_total": round(estimated_total - hep_total, 3),
+    }
+    if per_tariff:
+        result.update(
+            {
+                "hep_vt": round(hep.get("vt", 0.0), 3),
+                "hep_nt": round(hep.get("nt", 0.0), 3),
+                "estimated_vt": round(estimated_vt, 3),
+                "estimated_nt": round(estimated_nt, 3),
+                "diff_vt": round(estimated_vt - hep.get("vt", 0.0), 3),
+                "diff_nt": round(estimated_nt - hep.get("nt", 0.0), 3),
+            }
+        )
+    return result
+
+
+def compare_with_hep_kwh(
+    data: dict[str, Any],
+    history: dict[str, dict[str, Any]],
+    tariff: HepTariff = DEFAULT_TARIFF,
+) -> dict[str, Any] | None:
+    """Check the integration's kWh against what HEP bills.
+
+    - ``register``: import per tariff from the meter register (what HEP
+      reads and bills) against the sum of the 15-minute readings, for the
+      latest month that has both.
+    - ``billed``: billed kWh per tariff after self-supply netting against
+      the integration's netting of the same month.
+
+    Only for portals that report these (HEPI). Returns None without them.
+    """
+    register = data.get("account_register_import_kwh") or {}
+    billed = data.get("account_billed_kwh") or {}
+    if not register and not billed:
+        return None
+
+    def _per_tariff(hep: dict[str, float]) -> bool:
+        return tariff.net_metering == "per_tariff" and not hep.get("jt")
+
+    result: dict[str, Any] = {"register": None, "billed": None}
+    within: list[bool] = []
+
+    if (period := _latest_common(register, history)) is not None:
+        month = _month_kwh(history[period])
+        check = _kwh_diff(
+            register[period],
+            month["import_vt_kwh"],
+            month["import_nt_kwh"],
+            _per_tariff(register[period]),
+        )
+        result["register"] = {"period": period, **check}
+        within.append(
+            all(
+                abs(check[key]) <= REGISTER_TOLERANCE_KWH
+                for key in ("diff_total", "diff_vt", "diff_nt")
+                if key in check
+            )
+        )
+
+    if (period := _latest_common(billed, history)) is not None:
+        month_result = calculate_month_result(**_month_kwh(history[period]), tariff=tariff)
+        check = _kwh_diff(
+            billed[period],
+            month_result["billed_import_vt_kwh"],
+            month_result["billed_import_nt_kwh"],
+            _per_tariff(billed[period]),
+        )
+        result["billed"] = {"period": period, **check}
+        within.append(
+            all(
+                abs(check[key]) <= BILLED_TOLERANCE_KWH
+                for key in ("diff_total", "diff_vt", "diff_nt")
+                if key in check
+            )
+        )
+
+    if not within:
+        return None
+    result["status"] = "match" if all(within) else "difference"
+    return result

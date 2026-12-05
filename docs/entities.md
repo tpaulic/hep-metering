@@ -145,7 +145,7 @@ All five share these attributes:
 | Entity | Description |
 | --- | --- |
 | `sensor.hep_billing_status` | `Received (YYYY-MM)` when HEP has billed the previous month, `Waiting (YYYY-MM)` while it has not. Until then the previous month's estimated result is included in the projected balance. |
-| `sensor.hep_billing_validation` | Compares the model's estimate for the previous month with the real HEP bill: `Waiting`, `Validated` (≤ 0.10 €), `Minor difference` (≤ 1.00 €) or `Difference detected`. Attributes list the actual, estimated and difference values. |
+| `sensor.hep_billing_validation` | Compares the model's estimate for the previous month with the real HEP bill: `Waiting`, `Validated` (≤ 0.10 €), `Minor difference` (≤ 1.00 €) or `Difference detected`. Attributes list the actual, estimated and difference values. HEPI only: `kwh_check` compares kWh with HEP's own figures, so a difference can be traced to kWh or to prices – `register` (import per tariff from the meter register against the sum of the 15-minute readings, latest month with both, tolerance 1 kWh) and `billed` (billed kWh after self-supply netting against the model, latest billed month, tolerance 2 kWh), with `status` `match` or `difference`. |
 
 ## Technical (diagnostic)
 

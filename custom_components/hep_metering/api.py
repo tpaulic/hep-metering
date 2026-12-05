@@ -760,9 +760,12 @@ class HepMeteringClient:
 
 @dataclass
 class HepAccountClient:
+    """Client for the HEPI customer portal (mojracun.hep.hr/hepi)."""
+
     session: aiohttp.ClientSession
     username: str
     password: str
+    omm: str | None = None
 
     async def login(self) -> tuple[str, int]:
         data = await _request_json(
@@ -795,6 +798,105 @@ class HepAccountClient:
         if not isinstance(data, dict):
             raise HepDataError("Unexpected HEP account response")
         return data
+
+    async def _get(self, token: str, path: str) -> Any:
+        return await _request_json(
+            self.session,
+            "GET",
+            f"{ACCOUNT_BASE_URL}/{path}",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            params={"time": "0"},
+        )
+
+    @staticmethod
+    def select_kupac(
+        kupci: Any, omm: str | None, customer_id: int | None
+    ) -> dict[str, Any] | None:
+        """Pick this entry's customer from ``api/kupci``.
+
+        The portal answers an object keyed by ``KupacId``. The customer is
+        chosen by metering point (``Omm``), else by the login's customer ID,
+        else the only one.
+        """
+        if isinstance(kupci, dict):
+            rows = [row for row in kupci.values() if isinstance(row, dict)]
+        elif isinstance(kupci, list):
+            rows = [row for row in kupci if isinstance(row, dict)]
+        else:
+            return None
+        if omm:
+            for row in rows:
+                if str(row.get("Omm") or "") == str(omm):
+                    return row
+        if customer_id is not None:
+            for row in rows:
+                if str(row.get("KupacId") or "") == str(customer_id):
+                    return row
+        return rows[0] if len(rows) == 1 else None
+
+    @staticmethod
+    def parse_potrosnja(data: dict[str, Any]) -> dict[str, Any]:
+        """Turn ``api/potrosnja/{KupacId}`` into billed and register kWh.
+
+        - ``Potrosnja``: billed kWh per month (``DatumOd`` is its first day)
+          after self-supply netting: ``Tarifa1`` VT, ``Tarifa2`` NT,
+          ``Tarifa3`` JT (single tariff).
+        - ``Ocitanja``: import register readings (cumulative kWh). A month's
+          import is the reading on its last day minus the one on its first
+          day (10/2026: 13142 - 12832 = 310 kWh VT). Readings are dated with
+          local midnight; readings within a month are ignored.
+        """
+
+        def _kwh(row: dict[str, Any]) -> dict[str, float]:
+            return {
+                "vt": float(row.get("Tarifa1") or 0),
+                "nt": float(row.get("Tarifa2") or 0),
+                "jt": float(row.get("Tarifa3") or 0),
+            }
+
+        billed: dict[str, dict[str, float]] = {}
+        for row in data.get("Potrosnja") or []:
+            start = datetime.fromisoformat(str(row["DatumOd"])).date()
+            billed[period_key(start)] = _kwh(row)
+
+        readings: dict[date, dict[str, float]] = {}
+        for row in data.get("Ocitanja") or []:
+            readings[datetime.fromisoformat(str(row["Datum"])).date()] = _kwh(row)
+
+        register: dict[str, dict[str, float]] = {}
+        for day, start in readings.items():
+            if day.day != 1:
+                continue
+            next_month = add_months(day, 1)
+            end = readings.get(next_month - timedelta(days=1)) or readings.get(next_month)
+            if end is None:
+                continue
+            register[period_key(day)] = {
+                part: round(end[part] - start[part], 3) for part in ("vt", "nt", "jt")
+            }
+
+        return {"account_billed_kwh": billed, "account_register_import_kwh": register}
+
+    async def fetch_consumption(self, token: str, customer_id: int) -> dict[str, Any]:
+        """Tariff model, billed kWh and register readings (once a day is enough).
+
+        Only the tariff model and kWh are kept from the customer data; its
+        name, address, OIB and e-mail are not.
+        """
+        kupac = self.select_kupac(
+            await self._get(token, "kupci"), self.omm, customer_id
+        )
+        if kupac is None:
+            raise HepDataError("HEPI customer for this metering point not found")
+        result: dict[str, Any] = {
+            "account_tariff_model": kupac.get("TarifniModel"),
+            "account_tariff_count": kupac.get("BrojTarifa"),
+        }
+        data = await self._get(token, f"potrosnja/{int(kupac['KupacId'])}")
+        if not isinstance(data, dict):
+            raise HepDataError("Unexpected HEPI potrosnja response")
+        result.update(self.parse_potrosnja(data))
+        return result
 
     @staticmethod
     def parse_balance(total: dict[str, Any]) -> float:
@@ -867,7 +969,14 @@ class HepAccountClient:
             "last_payment_date": last_payment.get("Datum"),
         }
 
-    async def fetch(self, now: datetime | None = None) -> dict[str, Any]:
+    async def fetch(
+        self, now: datetime | None = None, *, with_consumption: bool = False
+    ) -> dict[str, Any]:
+        """Balance and bills; with ``with_consumption`` also the kWh data.
+
+        The kWh data is optional: when it cannot be read, the balance and
+        bills are still returned, without it.
+        """
         token, customer_id = await self.login()
         data = await self.get_balance(token, customer_id)
         result = self.parse_promet(data)
@@ -878,6 +987,24 @@ class HepAccountClient:
                 "account_last_update": _now_or(now).isoformat(timespec="seconds"),
             }
         )
+        if with_consumption:
+            try:
+                result.update(await self.fetch_consumption(token, customer_id))
+            except HepRateLimitedError:
+                raise
+            except (
+                aiohttp.ClientError,
+                asyncio.TimeoutError,
+                HepDataError,
+                KeyError,
+                TypeError,
+                ValueError,
+            ) as err:
+                _LOGGER.warning(
+                    "Could not read HEPI consumption data; balance and bills "
+                    "are updated: %s",
+                    type(err).__name__,
+                )
         return result
 
 

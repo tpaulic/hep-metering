@@ -14,6 +14,7 @@ close the model is for your contract.
 | mjerenje.hep.hr | 15-minute import and export readings of the current and previous month | Every hour |
 | mjerenje.hep.hr | Monthly totals of the last 12 months (for the forecast) | Once; past months are cached in memory until Home Assistant restarts |
 | mojracun.hep.hr (HEPI) | Balance, bills, surplus credits, payments | Every hour |
+| mojracun.hep.hr (HEPI) | Tariff model, billed kWh per month, meter register readings | Once a day |
 | mojracun.hep.hr (HEP Elektra) | Balance, bills, payments, tariff model | Every hour |
 | HEP Elektra public price list | Energy and network prices (network, OIE and VAT also for HEPI) | Once a day |
 | HEPI public price list (hepi.hep.hr) | HEPI energy prices and monthly supply fee | Once a day |
@@ -41,7 +42,8 @@ The tariff is chosen by the customer portal:
 
 | Portal | Tariff used | Prices | Source | Prices as of |
 | --- | --- | --- | --- | --- |
-| None configured or HEPI | HEPI Bijeli (HEPI does not report the tariff model) | Energy and supply fee: HEPI's public price list (CSV), fetched daily | [HEPI cjenik](https://hepi.hep.hr/sto-je-hepi/hepi-cjenik-74/74) (public, no login) | Day of the last successful fetch |
+| HEPI | Your tariff model from the portal: HEPI Bijeli or Plavi | Energy and supply fee: HEPI's public price list (CSV), fetched daily | [HEPI cjenik](https://hepi.hep.hr/sto-je-hepi/hepi-cjenik-74/74) (public, no login) | Day of the last successful fetch |
+| None configured | HEPI Bijeli | as above | as above | as above |
 | HEPI, price list unreachable | as above | Built-in copy of that price list | as above | 2026-12-03 |
 | HEP Elektra | Your tariff model: Plavi, Bijeli or Crveni | Elektra's public price list, fetched daily | [`obracun/cjenik`](https://mojracun.hep.hr/elektra/v1/api/obracun/cjenik) (public, no login) | Day of the last successful fetch |
 | HEP Elektra, price list unreachable | as above | Built-in copy of that price list | as above | 2026-11-30 |

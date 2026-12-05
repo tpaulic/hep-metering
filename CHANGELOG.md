@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+* HEPI: `sensor.hep_billing_validation` has a `kwh_check` attribute that
+  compares kWh with HEP's own figures from the portal's *Potrošnja* page,
+  so a difference can be traced to kWh or to prices: import per tariff
+  from the meter register against the sum of the 15-minute readings, and
+  billed kWh after self-supply netting against the model. Read once a day.
+
+### Fixed
+
+* HEPI: the tariff model (Bijeli or Plavi) is read from the portal. HEPI
+  Plavi customers were estimated with HEPI Bijeli prices and netting.
+
 ## 1.5.2 - 2026-12-05
 
 ### Fixed

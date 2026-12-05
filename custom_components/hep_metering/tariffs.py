@@ -261,7 +261,8 @@ def hepi_tariff(
     fetched on ``hepi_fetched_on``), network charges, OIE and PDV from the
     HEP Elektra price list (``network_cjenik``), which carries the regulated
     HEP ODS values. Built-in copies are used for whichever is missing.
-    HEPI does not report the customer's tariff model; Bijeli is assumed.
+    ``tarifni_model`` is HEPI's ``TarifniModel`` ("hepi bijeli", "hepi plavi");
+    Bijeli is used when it is not known.
     """
     if hepi_cjenik:
         energy_source = f"HEPI price list ({HEPI_CJENIK_PAGE_URL})"

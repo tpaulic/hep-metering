@@ -244,6 +244,9 @@ def _billing_validation_attrs(d: dict[str, Any]) -> dict[str, Any]:
         "last_surplus_amount": d.get("last_surplus_amount"),
         "account_last_update": d.get("account_last_update"),
         "last_update": d.get("last_update"),
+        # kWh from the meter register and the bill against the model
+        # (HEPI only): shows whether a difference comes from kWh or prices.
+        "kwh_check": d.get("kwh_check"),
     }
 
 
