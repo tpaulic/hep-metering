@@ -29,6 +29,11 @@ Očitanja se po dobu dana dodjeljuju višoj (VT) ili nižoj (NT) tarifi:
 Ljetno računanje vremena prati točne datume pomicanja sata (vremenska zona
 Europe/Zagreb). Nedjelje i blagdani se ne računaju posebno.
 
+HEP svako 15-minutno očitanje označava **krajem** intervala: očitanje u
+07:00 je energija od 06:45 do 07:00 (NT po zimskom vremenu), a očitanje u
+00:00 pripada prethodnom danu. Tarifa i dan određuju se po početku
+intervala.
+
 ## Tarife
 
 Tarifa ovisi o korisničkom portalu:

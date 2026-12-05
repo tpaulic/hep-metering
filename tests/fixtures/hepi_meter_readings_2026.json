@@ -1,0 +1,36 @@
+{
+  "description": "Import register readings (kWh, VT/NT) of the HEPI Bijeli metering point of hepi_bill_2026_10.json, from the mojracun.hep.hr/hepi 'Potrošnja' page. A month's consumption is the reading at its end minus the reading on its first day.",
+  "readings": [
+    {"date": "2025-12-01", "vt": 9429, "nt": 10383},
+    {"date": "2025-12-31", "vt": 10245, "nt": 11054},
+    {"date": "2026-01-01", "vt": 10245, "nt": 11054},
+    {"date": "2026-01-31", "vt": 11170, "nt": 11780},
+    {"date": "2026-02-01", "vt": 11170, "nt": 11780},
+    {"date": "2026-02-28", "vt": 11707, "nt": 12260},
+    {"date": "2026-03-01", "vt": 11707, "nt": 12260},
+    {"date": "2026-03-31", "vt": 12080, "nt": 12657},
+    {"date": "2026-04-01", "vt": 12080, "nt": 12657},
+    {"date": "2026-04-30", "vt": 12257, "nt": 12952},
+    {"date": "2026-05-01", "vt": 12257, "nt": 12952},
+    {"date": "2026-05-31", "vt": 12380, "nt": 13177},
+    {"date": "2026-06-01", "vt": 12380, "nt": 13177},
+    {"date": "2026-06-30", "vt": 12470, "nt": 13376},
+    {"date": "2026-07-01", "vt": 12470, "nt": 13376},
+    {"date": "2026-07-31", "vt": 12559, "nt": 13583},
+    {"date": "2026-08-01", "vt": 12559, "nt": 13583},
+    {"date": "2026-08-31", "vt": 12686, "nt": 13795},
+    {"date": "2026-09-01", "vt": 12686, "nt": 13795},
+    {"date": "2026-09-30", "vt": 12832, "nt": 14003},
+    {"date": "2026-10-01", "vt": 12832, "nt": 14003},
+    {"date": "2026-10-31", "vt": 13142, "nt": 14339},
+    {"date": "2026-11-01", "vt": 13142, "nt": 14339},
+    {"date": "2026-11-30", "vt": 13682, "nt": 14797}
+  ],
+  "integration_november_before_1_5_2": {
+    "note": "Computed by 1.5.1 from the 15-minute readings, which classified each reading by its end time.",
+    "import_vt_kwh": 538.191,
+    "import_nt_kwh": 460.471,
+    "import_records": 2880,
+    "december_1_to_4_records": 383
+  }
+}

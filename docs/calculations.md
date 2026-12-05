@@ -30,6 +30,11 @@ Readings are assigned to the high (VT) or low (NT) tariff by time of day:
 Summer time follows the exact clock change dates (Europe/Zagreb time zone).
 Sundays and holidays are not treated differently.
 
+HEP stamps each 15-minute reading with the **end** of its interval: the
+reading at 07:00 is the energy from 06:45 to 07:00 (NT in winter time), and
+the reading at 00:00 belongs to the previous day. Readings are assigned to a
+tariff and a day by the start of their interval.
+
 ## Tariffs
 
 The tariff is chosen by the customer portal:

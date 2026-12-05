@@ -255,6 +255,18 @@ class HepiPriceListClient:
 
 # Quarter-hour readings in a day (92 or 100 on the clock change days).
 READINGS_PER_DAY = 96
+READING_INTERVAL = timedelta(minutes=15)
+
+
+def interval_start(item: dict[str, Any]) -> datetime:
+    """Return when the quarter hour of a metering reading started.
+
+    HEP stamps each reading with the end of its interval: the reading at
+    07:00 is the energy from 06:45 to 07:00, and the one at 00:00 belongs to
+    the day before. A month's data runs from 00:15 on the 1st to 00:00 on
+    the 1st of the next month. Tariff and day are taken from the start.
+    """
+    return datetime.fromisoformat(item["Datum"]) - READING_INTERVAL
 
 
 def parse_value(value: Any) -> float:
@@ -447,7 +459,7 @@ class HepMeteringClient:
         for item in items:
             if item.get("Status") != "0":
                 continue
-            dt = datetime.fromisoformat(item["Datum"])
+            dt = interval_start(item)
             d = dt.date()
             power_kw = parse_value(item["Value"])
             energy_kwh = power_kw * 0.25
@@ -477,7 +489,7 @@ class HepMeteringClient:
         for item in items:
             if item.get("Status") != "0":
                 continue
-            dt = datetime.fromisoformat(item["Datum"])
+            dt = interval_start(item)
             if dt.date() >= today:
                 continue
             power_kw = parse_value(item["Value"])

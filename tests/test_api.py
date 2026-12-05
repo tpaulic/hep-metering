@@ -77,7 +77,8 @@ async def test_fetch_monthly_totals_sums_import_and_export_per_month() -> None:
     client.login = AsyncMock(return_value=[])
 
     def _rows(month: date, value: str) -> list[dict[str, str]]:
-        # 12:00 is VT and 23:00 is NT in both summer and winter time.
+        # Stamped with the interval end: 12:00 (11:45-12:00) is VT and
+        # 23:00 (22:45-23:00) is NT in both summer and winter time.
         return [
             {"Datum": f"{month:%Y-%m}-05T12:00:00", "Value": value, "Status": "0"},
             {"Datum": f"{month:%Y-%m}-05T23:00:00", "Value": value, "Status": "0"},
@@ -170,17 +171,22 @@ def test_vt_nt_follows_summer_time_dates() -> None:
 
 
 async def test_fetch_uses_the_given_local_time(monkeypatch) -> None:
-    from datetime import date, datetime
+    from datetime import date, datetime, timedelta
 
     client = HepMeteringClient(AsyncMock(), "user", "pass", "123")
     client.login = AsyncMock(return_value=[])
     requested: list[date] = []
 
     def _day(day: str) -> list[dict[str, str]]:
+        # HEP stamps readings with the interval end: 00:15 ... 24:00.
+        start = datetime.fromisoformat(f"{day}T00:00:00")
         return [
-            {"Datum": f"{day}T{h:02d}:{m:02d}:00", "Value": "1", "Status": "0"}
-            for h in range(24)
-            for m in (0, 15, 30, 45)
+            {
+                "Datum": (start + timedelta(minutes=15 * q)).isoformat(),
+                "Value": "1",
+                "Status": "0",
+            }
+            for q in range(1, 97)
         ]
 
     async def _get_month_data(direction: str, month: date, **_: object):
@@ -247,19 +253,21 @@ async def test_unreadable_metering_data_is_a_data_error(rows) -> None:
 
 
 async def test_partly_published_day_counts_as_part_of_a_day() -> None:
-    from datetime import datetime
+    from datetime import datetime, timedelta
 
     client = HepMeteringClient(AsyncMock(), "user", "pass", "123")
     client.login = AsyncMock(return_value=[])
 
     def _rows(day: str, quarters: int) -> list[dict[str, str]]:
+        # Stamped with the interval end, as HEP does.
+        start = datetime.fromisoformat(f"{day}T00:00:00")
         return [
             {
-                "Datum": f"{day}T{q // 4:02d}:{q % 4 * 15:02d}:00",
+                "Datum": (start + timedelta(minutes=15 * q)).isoformat(),
                 "Value": "4",
                 "Status": "0",
             }
-            for q in range(quarters)
+            for q in range(1, quarters + 1)
         ]
 
     async def _get_month_data(direction: str, month, **_: object):
@@ -304,3 +312,92 @@ def test_only_metering_portal_urls_are_used() -> None:
         )
         == METERING_BASE_URL
     )
+
+
+# --- HEP stamps 15-minute readings with the end of the interval -------------
+
+
+def _reading(stamp: str, kw: str = "4") -> dict[str, str]:
+    return {"Datum": stamp, "Value": kw, "Status": "0"}
+
+
+def test_reading_belongs_to_the_quarter_hour_before_its_stamp() -> None:
+    from datetime import date
+
+    rows = [
+        # Winter time: VT 07:00-21:00.
+        _reading("2026-11-10T07:00:00"),  # 06:45-07:00: NT
+        _reading("2026-11-10T07:15:00"),  # 07:00-07:15: VT
+        _reading("2026-11-10T21:00:00", "8"),  # 20:45-21:00: VT, 2 kWh
+        _reading("2026-11-10T21:15:00"),  # 21:00-21:15: NT
+        # 23:45-24:00 of 10 November.
+        _reading("2026-11-11T00:00:00"),
+    ]
+
+    month = HepMeteringClient.sum_month(rows, date(2026, 12, 1))
+    # Classified by the stamp itself (before 1.5.2) this was VT 2, NT 4.
+    assert month["vt_kwh"] == 3.0
+    assert month["nt_kwh"] == 3.0
+
+    days = HepMeteringClient.group_by_day(rows)
+    assert set(days) == {date(2026, 11, 10)}
+    assert days[date(2026, 11, 10)]["records"] == 5
+
+
+async def test_month_and_day_boundaries_follow_heps_interval_end_stamps() -> None:
+    """A month's data runs from 00:15 on the 1st to 00:00 on the next 1st.
+
+    With 1.5.1, 1-4 December had 383 readings instead of 384 on every
+    metering point: the 00:00 reading of 1 December (23:45-24:00 of
+    30 November) comes in November's data.
+    """
+    from datetime import date, datetime, timedelta
+
+    def _month(first: str, last: str) -> list[dict[str, str]]:
+        start = datetime.fromisoformat(f"{first}T00:00:00")
+        end = datetime.fromisoformat(f"{last}T00:00:00")
+        rows, stamp = [], start + timedelta(minutes=15)
+        while stamp <= end:
+            rows.append(_reading(stamp.isoformat(), "1"))
+            stamp += timedelta(minutes=15)
+        return rows
+
+    november = _month("2026-11-01", "2026-12-01")
+    # Published until 00:00 on 5 December.
+    december = _month("2026-12-01", "2026-12-05")
+
+    client = HepMeteringClient(AsyncMock(), "user", "pass", "123")
+    client.login = AsyncMock(return_value=[])
+
+    async def _get_month_data(direction: str, month: date, **_: object):
+        return november if month.month == 11 else december
+
+    client.get_month_data = _get_month_data
+    data = await client.fetch(datetime(2026, 12, 5, 19, 0))
+
+    assert data["previous_import_month_records"] == 2880
+    assert data["import_month_records"] == 384
+    assert data["current_month_days_with_data"] == 4
+    assert data["date"] == "2026-12-04"
+    assert data["import_records"] == 96
+    assert data["complete_day"] is True
+
+
+def test_hepi_bill_import_matches_the_register_readings() -> None:
+    """The register readings are what HEP bills: October 2026 gives the
+    VT/NT import of the 10/2026 HEPI bill fixture."""
+    import json
+    from pathlib import Path
+
+    fixtures = Path(__file__).parent / "fixtures"
+    readings = {
+        r["date"]: r
+        for r in json.loads((fixtures / "hepi_meter_readings_2026.json").read_text())[
+            "readings"
+        ]
+    }
+    bill = json.loads((fixtures / "hepi_bill_2026_10.json").read_text())
+
+    start, end = readings["2026-10-01"], readings["2026-10-31"]
+    assert end["vt"] - start["vt"] == bill["input"]["import_vt_kwh"]
+    assert end["nt"] - start["nt"] == bill["input"]["import_nt_kwh"]
