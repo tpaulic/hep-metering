@@ -16,6 +16,7 @@ close the model is for your contract.
 | mojracun.hep.hr (HEPI) | Balance, bills, surplus credits, payments | Every hour |
 | mojracun.hep.hr (HEPI) | Tariff model, billed kWh per month, meter register readings | Once a day |
 | mojracun.hep.hr (HEP Elektra) | Balance, bills, payments, tariff model | Every hour |
+| mojracun.hep.hr (HEP Elektra) | Monthly import and export kWh per tariff | Once a day |
 | HEP Elektra public price list | Energy and network prices (network, OIE and VAT also for HEPI) | Once a day |
 | HEPI public price list (hepi.hep.hr) | HEPI energy prices and monthly supply fee | Once a day |
 

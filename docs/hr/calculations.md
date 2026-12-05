@@ -15,6 +15,7 @@ pokazuje [senzor provjere računa](entities.md#status-obračuna-dijagnostika).
 | mojracun.hep.hr (HEPI) | Stanje, računi, višak energije, uplate | Svaki sat |
 | mojracun.hep.hr (HEPI) | Tarifni model, obračunati kWh po mjesecu, očitanja brojila | Jednom dnevno |
 | mojracun.hep.hr (HEP Elektra) | Stanje, računi, uplate, tarifni model | Svaki sat |
+| mojracun.hep.hr (HEP Elektra) | Mjesečno preuzeti i predani kWh po tarifi | Jednom dnevno |
 | Javni cjenik HEP Elektre | Cijene energije i mrežarine (mrežarina, OIE i PDV i za HEPI) | Jednom dnevno |
 | Javni HEPI cjenik (hepi.hep.hr) | HEPI cijene energije i mjesečna naknada za opskrbu | Jednom dnevno |
 

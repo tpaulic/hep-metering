@@ -1051,6 +1051,44 @@ class HepElektraAccountClient:
             raise HepDataError("Unexpected HEP Elektra promet response")
         return data
 
+    @staticmethod
+    def parse_potrosnja(rows: Any) -> dict[str, Any]:
+        """Turn ``potrosnja/{kupacId}`` into monthly import and export kWh.
+
+        Each row is one billing period ("01.10.2026 - 31.10.2026") with the
+        import (``tarifa1`` VT, ``tarifa2`` NT, ``tarifa3`` JT) and export
+        (``proizv1`` VT, ``proizv2`` NT) of the meter, in whole kWh. A
+        period that is not a whole month (a meter change) is left out.
+        """
+        if not isinstance(rows, list):
+            raise HepDataError("Unexpected HEP Elektra potrosnja response")
+
+        def _date(text: str) -> date:
+            return datetime.strptime(text.strip(), "%d.%m.%Y").date()
+
+        imports: dict[str, dict[str, float]] = {}
+        exports: dict[str, dict[str, float]] = {}
+        for row in rows:
+            start_text, end_text = str(row["razdoblje"]).split("-", 1)
+            start, end = _date(start_text), _date(end_text)
+            if start.day != 1 or end != add_months(start, 1) - timedelta(days=1):
+                continue
+            period = period_key(start)
+            imports[period] = {
+                "vt": float(row.get("tarifa1") or 0),
+                "nt": float(row.get("tarifa2") or 0),
+                "jt": float(row.get("tarifa3") or 0),
+            }
+            exports[period] = {
+                "vt": float(row.get("proizv1") or 0),
+                "nt": float(row.get("proizv2") or 0),
+                "jt": 0.0,
+            }
+        return {
+            "account_register_import_kwh": imports,
+            "account_register_export_kwh": exports,
+        }
+
     async def get_cjenik(self) -> dict[str, Any]:
         data = await _request_json(
             self.session, "GET", f"{self.base_url}/obracun/cjenik"
@@ -1159,7 +1197,14 @@ class HepElektraAccountClient:
             ],
         }
 
-    async def fetch(self, now: datetime | None = None) -> dict[str, Any]:
+    async def fetch(
+        self, now: datetime | None = None, *, with_consumption: bool = False
+    ) -> dict[str, Any]:
+        """Balance and bills; with ``with_consumption`` also the monthly kWh.
+
+        The kWh data is optional: when it cannot be read, the balance and
+        bills are still returned, without it.
+        """
         korisnik = await self.login()
         kupac = self.select_kupac(korisnik["kupci"], self.omm)
         kupac_id = int(kupac["kupacId"])
@@ -1173,4 +1218,28 @@ class HepElektraAccountClient:
                 "account_last_update": _now_or(now).isoformat(timespec="seconds"),
             }
         )
+        if with_consumption:
+            try:
+                data.update(
+                    self.parse_potrosnja(
+                        await _request_json(
+                            self.session, "GET", f"{self.base_url}/potrosnja/{kupac_id}"
+                        )
+                    )
+                )
+            except HepRateLimitedError:
+                raise
+            except (
+                aiohttp.ClientError,
+                asyncio.TimeoutError,
+                HepDataError,
+                KeyError,
+                TypeError,
+                ValueError,
+            ) as err:
+                _LOGGER.warning(
+                    "Could not read HEP Elektra consumption data; balance and "
+                    "bills are updated: %s",
+                    type(err).__name__,
+                )
         return data

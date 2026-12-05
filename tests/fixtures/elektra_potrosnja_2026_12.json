@@ -1,0 +1,261 @@
+{
+  "_source": "GET mojracun.hep.hr/elektra/v1/api/potrosnja/{kupacId}, 5.12.2026, HEP Elektra metering point; verbatim (the response has no personal data).",
+  "rows": [
+    {
+      "razdoblje": "01.11.2026 - 30.11.2026",
+      "tarifa1": 240,
+      "tarifa2": 128,
+      "tarifa3": 0,
+      "proizv1": 91,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.10.2026 - 31.10.2026",
+      "tarifa1": 204,
+      "tarifa2": 96,
+      "tarifa3": 0,
+      "proizv1": 374,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.09.2026 - 30.09.2026",
+      "tarifa1": 106,
+      "tarifa2": 64,
+      "tarifa3": 0,
+      "proizv1": 637,
+      "proizv2": 2
+    },
+    {
+      "razdoblje": "01.08.2026 - 31.08.2026",
+      "tarifa1": 102,
+      "tarifa2": 102,
+      "tarifa3": 0,
+      "proizv1": 820,
+      "proizv2": 3
+    },
+    {
+      "razdoblje": "01.07.2026 - 31.07.2026",
+      "tarifa1": 108,
+      "tarifa2": 82,
+      "tarifa3": 0,
+      "proizv1": 831,
+      "proizv2": 7
+    },
+    {
+      "razdoblje": "01.06.2026 - 30.06.2026",
+      "tarifa1": 85,
+      "tarifa2": 73,
+      "tarifa3": 0,
+      "proizv1": 857,
+      "proizv2": 9
+    },
+    {
+      "razdoblje": "01.05.2026 - 31.05.2026",
+      "tarifa1": 140,
+      "tarifa2": 97,
+      "tarifa3": 0,
+      "proizv1": 808,
+      "proizv2": 7
+    },
+    {
+      "razdoblje": "01.04.2026 - 30.04.2026",
+      "tarifa1": 237,
+      "tarifa2": 121,
+      "tarifa3": 0,
+      "proizv1": 620,
+      "proizv2": 3
+    },
+    {
+      "razdoblje": "01.03.2026 - 31.03.2026",
+      "tarifa1": 332,
+      "tarifa2": 106,
+      "tarifa3": 0,
+      "proizv1": 413,
+      "proizv2": 1
+    },
+    {
+      "razdoblje": "01.02.2026 - 28.02.2026",
+      "tarifa1": 263,
+      "tarifa2": 91,
+      "tarifa3": 0,
+      "proizv1": 232,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.01.2026 - 31.01.2026",
+      "tarifa1": 243,
+      "tarifa2": 115,
+      "tarifa3": 0,
+      "proizv1": 82,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.12.2025 - 31.12.2025",
+      "tarifa1": 329,
+      "tarifa2": 108,
+      "tarifa3": 0,
+      "proizv1": 120,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.11.2025 - 30.11.2025",
+      "tarifa1": 431,
+      "tarifa2": 98,
+      "tarifa3": 0,
+      "proizv1": 204,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.10.2025 - 31.10.2025",
+      "tarifa1": 262,
+      "tarifa2": 99,
+      "tarifa3": 0,
+      "proizv1": 353,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.09.2025 - 30.09.2025",
+      "tarifa1": 112,
+      "tarifa2": 65,
+      "tarifa3": 0,
+      "proizv1": 545,
+      "proizv2": 1
+    },
+    {
+      "razdoblje": "01.08.2025 - 31.08.2025",
+      "tarifa1": 133,
+      "tarifa2": 73,
+      "tarifa3": 0,
+      "proizv1": 825,
+      "proizv2": 4
+    },
+    {
+      "razdoblje": "01.07.2025 - 31.07.2025",
+      "tarifa1": 118,
+      "tarifa2": 79,
+      "tarifa3": 0,
+      "proizv1": 841,
+      "proizv2": 8
+    },
+    {
+      "razdoblje": "01.06.2025 - 30.06.2025",
+      "tarifa1": 95,
+      "tarifa2": 70,
+      "tarifa3": 0,
+      "proizv1": 987,
+      "proizv2": 10
+    },
+    {
+      "razdoblje": "01.05.2025 - 31.05.2025",
+      "tarifa1": 146,
+      "tarifa2": 72,
+      "tarifa3": 0,
+      "proizv1": 766,
+      "proizv2": 8
+    },
+    {
+      "razdoblje": "01.04.2025 - 30.04.2025",
+      "tarifa1": 203,
+      "tarifa2": 98,
+      "tarifa3": 0,
+      "proizv1": 593,
+      "proizv2": 4
+    },
+    {
+      "razdoblje": "01.03.2025 - 31.03.2025",
+      "tarifa1": 315,
+      "tarifa2": 85,
+      "tarifa3": 0,
+      "proizv1": 433,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.02.2025 - 28.02.2025",
+      "tarifa1": 186,
+      "tarifa2": 69,
+      "tarifa3": 0,
+      "proizv1": 206,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.01.2025 - 31.01.2025",
+      "tarifa1": 270,
+      "tarifa2": 98,
+      "tarifa3": 0,
+      "proizv1": 123,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.12.2024 - 31.12.2024",
+      "tarifa1": 278,
+      "tarifa2": 76,
+      "tarifa3": 0,
+      "proizv1": 86,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.11.2024 - 30.11.2024",
+      "tarifa1": 214,
+      "tarifa2": 82,
+      "tarifa3": 0,
+      "proizv1": 164,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.10.2024 - 31.10.2024",
+      "tarifa1": 165,
+      "tarifa2": 72,
+      "tarifa3": 0,
+      "proizv1": 337,
+      "proizv2": 0
+    },
+    {
+      "razdoblje": "01.09.2024 - 30.09.2024",
+      "tarifa1": 98,
+      "tarifa2": 67,
+      "tarifa3": 0,
+      "proizv1": 483,
+      "proizv2": 2
+    },
+    {
+      "razdoblje": "01.08.2024 - 31.08.2024",
+      "tarifa1": 93,
+      "tarifa2": 85,
+      "tarifa3": 0,
+      "proizv1": 813,
+      "proizv2": 4
+    },
+    {
+      "razdoblje": "01.07.2024 - 31.07.2024",
+      "tarifa1": 80,
+      "tarifa2": 89,
+      "tarifa3": 0,
+      "proizv1": 916,
+      "proizv2": 7
+    },
+    {
+      "razdoblje": "01.06.2024 - 30.06.2024",
+      "tarifa1": 80,
+      "tarifa2": 67,
+      "tarifa3": 0,
+      "proizv1": 779,
+      "proizv2": 10
+    },
+    {
+      "razdoblje": "01.05.2024 - 31.05.2024",
+      "tarifa1": 51,
+      "tarifa2": 58,
+      "tarifa3": 0,
+      "proizv1": 744,
+      "proizv2": 10
+    },
+    {
+      "razdoblje": "03.04.2024 - 30.04.2024",
+      "tarifa1": 95,
+      "tarifa2": 47,
+      "tarifa3": 0,
+      "proizv1": 268,
+      "proizv2": 3
+    }
+  ]
+}

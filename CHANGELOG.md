@@ -4,11 +4,15 @@
 
 ### Added
 
-* HEPI: `sensor.hep_billing_validation` has a `kwh_check` attribute that
-  compares kWh with HEP's own figures from the portal's *Potrošnja* page,
-  so a difference can be traced to kWh or to prices: import per tariff
-  from the meter register against the sum of the 15-minute readings, and
-  billed kWh after self-supply netting against the model. Read once a day.
+* `sensor.hep_billing_validation` has a `kwh_check` attribute that compares
+  kWh with HEP's own monthly figures from the customer portal's
+  *Potrošnja* page, so a difference can be traced to kWh or to prices:
+  * import per tariff as HEP measured it against the sum of the 15-minute
+    readings – with HEP Elektra also export, which HEPI does not report;
+  * HEPI: billed kWh after self-supply netting against the model.
+
+  Read once a day; when it cannot be read, balance and bills are updated
+  as before.
 
 ### Fixed
 

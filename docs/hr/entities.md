@@ -145,7 +145,7 @@ Svih pet ima iste atribute:
 | Entitet | Opis |
 | --- | --- |
 | `sensor.hep_billing_status` | `Received (GGGG-MM)` kad je HEP obračunao prethodni mjesec, `Waiting (GGGG-MM)` dok nije. Do tada je procijenjeni rezultat prethodnog mjeseca uključen u predviđeno stanje. |
-| `sensor.hep_billing_validation` | Uspoređuje procjenu modela za prethodni mjesec sa stvarnim HEP računom: `Waiting`, `Validated` (≤ 0,10 €), `Minor difference` (≤ 1,00 €) ili `Difference detected`. Atributi sadrže stvarne i procijenjene vrijednosti te razlike. Samo HEPI: `kwh_check` uspoređuje kWh s HEP-ovim podacima, pa se vidi dolazi li razlika od kWh ili od cijena – `register` (preuzeto po tarifi s brojila prema zbroju četvrtsatnih očitanja, zadnji mjesec za koji postoje oba, tolerancija 1 kWh) i `billed` (obračunati kWh nakon netiranja prema modelu, zadnji obračunati mjesec, tolerancija 2 kWh), sa `status` `match` ili `difference`. |
+| `sensor.hep_billing_validation` | Uspoređuje procjenu modela za prethodni mjesec sa stvarnim HEP računom: `Waiting`, `Validated` (≤ 0,10 €), `Minor difference` (≤ 1,00 €) ili `Difference detected`. Atributi sadrže stvarne i procijenjene vrijednosti te razlike. S prijavom na korisnički portal `kwh_check` uspoređuje kWh s HEP-ovim mjesečnim podacima, pa se vidi dolazi li razlika od kWh ili od cijena: `register` – preuzeto po tarifi kako ga je HEP izmjerio (HEP Elektra: i predano) prema zbroju četvrtsatnih očitanja, za zadnji mjesec za koji postoje oba, tolerancija 1 kWh; `billed` (HEPI) – obračunati kWh nakon netiranja prema modelu, zadnji obračunati mjesec, tolerancija 2 kWh; `status` `match` ili `difference`. |
 
 ## Tehnički (dijagnostika)
 

@@ -149,8 +149,8 @@ def test_kwh_check_against_register_and_bill() -> None:
     check = compare_with_hep_kwh(data, history, hepi_tariff("hepi bijeli"))
 
     assert check["register"]["period"] == "2026-11"
-    assert check["register"]["diff_vt"] == pytest.approx(-1.809)
-    assert check["register"]["diff_nt"] == pytest.approx(2.471)
+    assert check["register"]["import"]["diff_vt"] == pytest.approx(-1.809)
+    assert check["register"]["import"]["diff_nt"] == pytest.approx(2.471)
     assert check["billed"]["period"] == "2026-10"
     assert check["billed"]["estimated_vt"] == 0.0
     assert check["billed"]["diff_nt"] == pytest.approx(-0.2)
@@ -172,9 +172,7 @@ def test_kwh_check_single_tariff_compares_totals() -> None:
 
     assert check["register"] == {
         "period": "2026-10",
-        "hep_total": 646.0,
-        "estimated_total": 646.0,
-        "diff_total": 0.0,
+        "import": {"hep_total": 646.0, "estimated_total": 646.0, "diff_total": 0.0},
     }
     assert check["status"] == "match"
 

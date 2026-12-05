@@ -517,43 +517,56 @@ def compare_with_hep_kwh(
     history: dict[str, dict[str, Any]],
     tariff: HepTariff = DEFAULT_TARIFF,
 ) -> dict[str, Any] | None:
-    """Check the integration's kWh against what HEP bills.
+    """Check the integration's kWh against HEP's own monthly figures.
 
-    - ``register``: import per tariff from the meter register (what HEP
-      reads and bills) against the sum of the 15-minute readings, for the
-      latest month that has both.
-    - ``billed``: billed kWh per tariff after self-supply netting against
-      the integration's netting of the same month.
+    - ``register``: import (and, from HEP Elektra, export) per tariff as HEP
+      measured it, against the sum of the 15-minute readings, for the
+      latest month that has both. Per tariff whenever HEP splits VT/NT,
+      also for single-tariff billing: the split shows whether readings are
+      assigned to the right tariff.
+    - ``billed`` (HEPI): billed kWh after self-supply netting against the
+      integration's netting of the same month.
 
-    Only for portals that report these (HEPI). Returns None without them.
+    Returns None when the portal reports neither.
     """
     register = data.get("account_register_import_kwh") or {}
+    register_export = data.get("account_register_export_kwh") or {}
     billed = data.get("account_billed_kwh") or {}
     if not register and not billed:
         return None
 
-    def _per_tariff(hep: dict[str, float]) -> bool:
-        return tariff.net_metering == "per_tariff" and not hep.get("jt")
+    def _splits(hep: dict[str, float]) -> bool:
+        return not hep.get("jt")
+
+    def _within(check: dict[str, Any], tolerance: float) -> bool:
+        return all(
+            abs(check[key]) <= tolerance
+            for key in ("diff_total", "diff_vt", "diff_nt")
+            if key in check
+        )
 
     result: dict[str, Any] = {"register": None, "billed": None}
     within: list[bool] = []
 
     if (period := _latest_common(register, history)) is not None:
         month = _month_kwh(history[period])
-        check = _kwh_diff(
+        imported = _kwh_diff(
             register[period],
             month["import_vt_kwh"],
             month["import_nt_kwh"],
-            _per_tariff(register[period]),
+            _splits(register[period]),
         )
-        result["register"] = {"period": period, **check}
-        within.append(
-            all(
-                abs(check[key]) <= REGISTER_TOLERANCE_KWH
-                for key in ("diff_total", "diff_vt", "diff_nt")
-                if key in check
+        result["register"] = {"period": period, "import": imported}
+        within.append(_within(imported, REGISTER_TOLERANCE_KWH))
+        if period in register_export:
+            exported = _kwh_diff(
+                register_export[period],
+                month["export_vt_kwh"],
+                month["export_nt_kwh"],
+                _splits(register_export[period]),
             )
-        )
+            result["register"]["export"] = exported
+            within.append(_within(exported, REGISTER_TOLERANCE_KWH))
 
     if (period := _latest_common(billed, history)) is not None:
         month_result = calculate_month_result(**_month_kwh(history[period]), tariff=tariff)
@@ -561,16 +574,10 @@ def compare_with_hep_kwh(
             billed[period],
             month_result["billed_import_vt_kwh"],
             month_result["billed_import_nt_kwh"],
-            _per_tariff(billed[period]),
+            tariff.net_metering == "per_tariff" and _splits(billed[period]),
         )
         result["billed"] = {"period": period, **check}
-        within.append(
-            all(
-                abs(check[key]) <= BILLED_TOLERANCE_KWH
-                for key in ("diff_total", "diff_vt", "diff_nt")
-                if key in check
-            )
-        )
+        within.append(_within(check, BILLED_TOLERANCE_KWH))
 
     if not within:
         return None

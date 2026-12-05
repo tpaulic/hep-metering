@@ -56,6 +56,16 @@ _LOGGER = logging.getLogger(__name__)
 
 UPDATE_INTERVAL = timedelta(hours=1)
 
+# Account data that changes at most once a day (tariff model, monthly kWh
+# from the portal); fetched daily and kept between the hourly updates.
+_DAILY_ACCOUNT_KEYS = (
+    "account_tariff_model",
+    "account_tariff_count",
+    "account_billed_kwh",
+    "account_register_import_kwh",
+    "account_register_export_kwh",
+)
+
 # After a customer portal rejects the login, it is tried again only this
 # often until the login is updated: repeated wrong logins can lock the
 # account, and the rejection may also be a passing fault of the portal.
@@ -115,7 +125,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._account_last_success: str | None = None
         # When the customer portal last rejected the login (UTC).
         self._account_login_rejected_at: datetime | None = None
-        # HEPI tariff model and kWh data (billed, meter register), which
+        # Tariff model and monthly kWh from the customer portal, which
         # change at most once a day; fetched daily and kept in between.
         self._account_consumption: dict[str, Any] = {}
         self._account_consumption_date: date | None = None
@@ -245,31 +255,26 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._account_login_rejected_at = None
 
         try:
-            if self.account_provider == ACCOUNT_PROVIDER_ELEKTRA:
-                account = await HepElektraAccountClient(
-                    self.websession, username, password, self.entry_data.get(CONF_OMM)
-                ).fetch(_local_now())
-            else:
-                now = _local_now()
-                with_consumption = self._account_consumption_date != now.date()
-                account = await HepAccountClient(
-                    self.websession, username, password, self.entry_data.get(CONF_OMM)
-                ).fetch(now, with_consumption=with_consumption)
-                if with_consumption:
-                    # Also after a failure: tried again tomorrow, not hourly.
-                    self._account_consumption_date = now.date()
-                    if "account_billed_kwh" in account:
-                        self._account_consumption = {
-                            key: account[key]
-                            for key in (
-                                "account_tariff_model",
-                                "account_tariff_count",
-                                "account_billed_kwh",
-                                "account_register_import_kwh",
-                            )
-                            if key in account
-                        }
-                account = {**self._account_consumption, **account}
+            now = _local_now()
+            with_consumption = self._account_consumption_date != now.date()
+            client_class = (
+                HepElektraAccountClient
+                if self.account_provider == ACCOUNT_PROVIDER_ELEKTRA
+                else HepAccountClient
+            )
+            account = await client_class(
+                self.websession, username, password, self.entry_data.get(CONF_OMM)
+            ).fetch(now, with_consumption=with_consumption)
+            if with_consumption:
+                # Also after a failure: tried again tomorrow, not hourly.
+                self._account_consumption_date = now.date()
+                if any(key in account for key in _DAILY_ACCOUNT_KEYS[2:]):
+                    self._account_consumption = {
+                        key: account[key]
+                        for key in _DAILY_ACCOUNT_KEYS
+                        if key in account
+                    }
+            account = {**self._account_consumption, **account}
         except HepLoginRejectedError:
             return self._account_login_rejected()
         except aiohttp.ClientResponseError as err:
