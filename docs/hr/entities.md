@@ -136,7 +136,7 @@ Svih pet ima iste atribute:
 | `runway_months`, `depletes_within_horizon`, `depletion_date` | Kada bi stanje palo ispod nule |
 | `planned_monthly_payment`, `required_monthly_payment`, `required_one_time_payment` | Postavljena mjesečna uplata, potrebna mjesečna i potrebna jednokratna uplata |
 | `horizon_months`, `history_months_used` | Duljina prognoze i broj pronađenih prošlogodišnjih mjeseci |
-| `months` | Popis po mjesecima: `period`, `source`, `import_kwh`, `export_kwh`, `month_result`, `payment`, `balance` |
+| `months` | Popis po mjesecima: `period`, `source`, `import_kwh`, `export_kwh`, `month_result`, `payment`, `balance`. Ne zapisuje se u bazu povijesti (preračunava se svaki sat) |
 
 ## Status obračuna (dijagnostika)
 

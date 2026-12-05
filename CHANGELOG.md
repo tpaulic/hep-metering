@@ -23,6 +23,21 @@
   instead of JSON) fail the update with a short message instead of an
   "Unexpected error" with a traceback, and are shown as a connection error
   in the setup and options forms instead of "Unexpected error".
+* The daily averages and the forecast's current month count a day HEP has
+  only partly published as part of a day. Its readings were in the month
+  total but the day was not counted, which overstated both early in the
+  month.
+* *HEP Last Surplus Credit* is unknown without customer portal data
+  instead of 0.
+* A stored metering API URL that is not on mjerenje.hep.hr (possible from
+  versions before the URL check) is no longer used when checking a new
+  login; the default URL is used instead, as for the regular updates.
+
+### Changed
+
+* The forecast's month-by-month table (`months`) and the attributes of
+  *HEP Financial Debug* are no longer written to the history database.
+  They are recalculated every hour; the summary values are still recorded.
 
 ## 1.4.3 - 2026-12-03
 

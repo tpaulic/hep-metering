@@ -106,7 +106,8 @@ up with consumption again?*
 
 1. Start from the current balance, add the unbilled previous month and the
    current month extrapolated to a full month (month-to-date × days in month /
-   days with data).
+   days covered by the readings; a day HEP has only partly published counts
+   as part of a day).
 2. For each of the next 12 months, take the **same month of the previous
    year** from the metering portal and calculate its month result with the
    current tariff (including per-tariff netting).

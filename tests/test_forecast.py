@@ -330,3 +330,26 @@ def test_planned_payments_reduce_the_one_time_payment() -> None:
     )
 
     assert paid["forecast_required_one_time_payment"] == 0
+
+
+def test_current_month_is_extrapolated_from_the_readings_it_covers() -> None:
+    # 10 days of import readings, 9.5 days of export readings (the last day
+    # only partly published) in a 30-day month.
+    data = {
+        "balance": 100.0,
+        "previous_month_is_billed": True,
+        "current_month_days_with_data": 9,
+        "import_month_days_covered": 10.0,
+        "export_month_days_covered": 9.5,
+        "import_month_vt_kwh": 100.0,
+        "import_month_nt_kwh": 50.0,
+        "export_month_vt_kwh": 95.0,
+        "export_month_nt_kwh": 0.0,
+    }
+
+    result = calculate_prepayment_forecast(data, {}, today=date(2026, 11, 11))
+    current = result["forecast_months"][0]
+
+    assert current["source"] == "current_extrapolated"
+    assert current["import_kwh"] == 450.0
+    assert current["export_kwh"] == 300.0

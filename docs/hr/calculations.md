@@ -107,7 +107,8 @@ proizvodnja opet ne sustigne potrošnju?*
 
 1. Kreće se od trenutnog stanja, dodaje se neobračunat prethodni mjesec i
    tekući mjesec preračunat na cijeli mjesec (dosadašnja potrošnja × broj
-   dana u mjesecu / broj dana s podacima).
+   dana u mjesecu / broj dana koje pokrivaju očitanja; dan koji HEP još nije
+   u cijelosti objavio broji se kao dio dana).
 2. Za svaki od idućih 12 mjeseci uzima se **isti mjesec prošle godine** s
    portala za mjerenje i računa njegov rezultat s trenutnom tarifom
    (uključujući netiranje po tarifi).

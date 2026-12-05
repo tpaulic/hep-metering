@@ -16,6 +16,7 @@ from .api import (
     HepElektraAccountClient,
     HepMeteringClient,
     HepRateLimitedError,
+    configured_metering_api_url,
     is_trusted_metering_url,
     metering_api_version,
     normalize_api_base_url,
@@ -38,7 +39,6 @@ from .const import (
     CONF_OMM_IS_PRODUCER,
     CONF_PLANNED_MONTHLY_PAYMENT,
     DOMAIN,
-    METERING_BASE_URL,
 )
 from .session import temporary_isolated_session
 
@@ -79,15 +79,6 @@ def _account_error(err: Exception) -> str:
     if isinstance(err, RuntimeError):
         return "account_auth_failed"
     return "account_cannot_connect"
-
-
-def _metering_api_url(options: Mapping[str, Any]) -> str:
-    """Return the custom, detected, or default metering API URL."""
-    return (
-        options.get(CONF_CUSTOM_METERING_API_URL)
-        or options.get(CONF_METERING_API_URL)
-        or METERING_BASE_URL
-    )
 
 
 async def _validate_metering(
@@ -140,7 +131,7 @@ async def async_credential_updates(
         return "missing_credentials", {}
 
     error = await _validate_metering(
-        hass, username, password, _metering_api_url(options), data[CONF_OMM]
+        hass, username, password, configured_metering_api_url(options), data[CONF_OMM]
     )
     if error:
         return error, {}

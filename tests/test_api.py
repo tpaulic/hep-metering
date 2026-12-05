@@ -244,3 +244,63 @@ async def test_unreadable_metering_data_is_a_data_error(rows) -> None:
     with pytest.raises(HepDataError) as err:
         await client.fetch(datetime(2026, 12, 2, 12, 0))
     assert "123" not in str(err.value)
+
+
+async def test_partly_published_day_counts_as_part_of_a_day() -> None:
+    from datetime import datetime
+
+    client = HepMeteringClient(AsyncMock(), "user", "pass", "123")
+    client.login = AsyncMock(return_value=[])
+
+    def _rows(day: str, quarters: int) -> list[dict[str, str]]:
+        return [
+            {
+                "Datum": f"{day}T{q // 4:02d}:{q % 4 * 15:02d}:00",
+                "Value": "4",
+                "Status": "0",
+            }
+            for q in range(quarters)
+        ]
+
+    async def _get_month_data(direction: str, month, **_: object):
+        if month.month == 11:
+            return _rows("2026-11-30", 96)
+        # 1 December complete, 2 December only half published.
+        return _rows("2026-12-01", 96) + _rows("2026-12-02", 48)
+
+    client.get_month_data = _get_month_data
+    data = await client.fetch(datetime(2026, 12, 3, 12, 0))
+
+    assert data["current_month_days_with_data"] == 1
+    assert data["import_month_days_covered"] == 1.5
+    # 4 kW for 1.5 days is 144 kWh, 96 kWh a day.
+    assert data["import_month_kwh"] == 144.0
+    assert data["import_monthly_average"] == 96.0
+
+
+def test_only_metering_portal_urls_are_used() -> None:
+    from custom_components.hep_metering.api import configured_metering_api_url
+    from custom_components.hep_metering.const import (
+        CONF_CUSTOM_METERING_API_URL,
+        CONF_METERING_API_URL,
+        METERING_BASE_URL,
+    )
+
+    v12 = "https://mjerenje.hep.hr/mjerenja/v1.2/api"
+    assert configured_metering_api_url({}) == METERING_BASE_URL
+    assert configured_metering_api_url({CONF_METERING_API_URL: v12 + "/"}) == v12
+    assert (
+        configured_metering_api_url(
+            {
+                CONF_CUSTOM_METERING_API_URL: "https://evil.example/api",
+                CONF_METERING_API_URL: v12,
+            }
+        )
+        == v12
+    )
+    assert (
+        configured_metering_api_url(
+            {CONF_CUSTOM_METERING_API_URL: "http://mjerenje.hep.hr/mjerenja/v1/api"}
+        )
+        == METERING_BASE_URL
+    )

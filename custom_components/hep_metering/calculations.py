@@ -273,12 +273,28 @@ def calculate_prepayment_forecast(
         last_year = history.get(period_key(add_months(month, -12)))
         return _month_kwh(last_year) if _has_history(last_year) else None
 
+    # Days the month-to-date totals cover. From the readings when known, so
+    # a partly published day is not extrapolated as a full one; older data
+    # only has the number of complete days.
+    if "import_month_days_covered" in data or "export_month_days_covered" in data:
+        import_days = float(data.get("import_month_days_covered", 0) or 0)
+        export_days = float(data.get("export_month_days_covered", 0) or 0)
+    else:
+        import_days = export_days = float(days_with_data)
+
+    def _scale(days: float) -> float:
+        return days_in_current_month / days if days else 0.0
+
     # Current month: extrapolate month-to-date data to the whole month.
-    if days_with_data:
+    if import_days or export_days:
         current_source = "current_extrapolated"
-        current_month_kwh = _month_kwh(
-            current_kwh, days_in_current_month / days_with_data
-        )
+        import_scale, export_scale = _scale(import_days), _scale(export_days)
+        current_month_kwh = {
+            "import_vt_kwh": current_kwh["import_vt_kwh"] * import_scale,
+            "import_nt_kwh": current_kwh["import_nt_kwh"] * import_scale,
+            "export_vt_kwh": current_kwh["export_vt_kwh"] * export_scale,
+            "export_nt_kwh": current_kwh["export_nt_kwh"] * export_scale,
+        }
     elif (last_year_current := _last_year(current_month)) is not None:
         current_source, current_month_kwh = "last_year", last_year_current
     else:

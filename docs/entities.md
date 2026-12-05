@@ -136,7 +136,7 @@ All five share these attributes:
 | `runway_months`, `depletes_within_horizon`, `depletion_date` | When the balance would drop below zero |
 | `planned_monthly_payment`, `required_monthly_payment`, `required_one_time_payment` | Configured monthly payment, required monthly payment and required one-time payment |
 | `horizon_months`, `history_months_used` | Forecast length and the number of last-year months found |
-| `months` | Month-by-month list: `period`, `source`, `import_kwh`, `export_kwh`, `month_result`, `payment`, `balance` |
+| `months` | Month-by-month list: `period`, `source`, `import_kwh`, `export_kwh`, `month_result`, `payment`, `balance`. Not written to the history database (it is recalculated every hour) |
 
 ## Billing status (diagnostic)
 

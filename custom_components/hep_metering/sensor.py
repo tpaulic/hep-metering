@@ -539,7 +539,11 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         icon="mdi:solar-power",
         native_unit_of_measurement="€",
         device_class=SensorDeviceClass.MONETARY,
-        value_fn=lambda d: abs(float(d.get("last_surplus_amount") or 0)),
+        value_fn=lambda d: (
+            abs(float(d["last_surplus_amount"]))
+            if d.get("last_surplus_amount") is not None
+            else None
+        ),
     ),
     HepSensorEntityDescription(
         key="last_payment_amount",
@@ -796,16 +800,32 @@ class HepAccountBalanceSensor(HepSensor):
 
 
 class HepDebugSensor(HepSensor):
-    """Raw integration data for troubleshooting, never written to history.
+    """Troubleshooting data, never written to history.
 
-    The attributes hold every value the integration has, including the
-    customer ID and supply address, and are too large for the recorder.
+    The attributes are large (HEP Debug holds every value the integration
+    has, including the customer ID and supply address) and only the current
+    values are useful.
     """
 
     _unrecorded_attributes = frozenset({MATCH_ALL})
 
 
+class HepForecastSensor(HepSensor):
+    """Prepayment forecast; the month-by-month table is not kept in history.
+
+    It is recalculated every hour and is large; the summary values are
+    recorded.
+    """
+
+    _unrecorded_attributes = frozenset({"months"})
+
+
 _SENSOR_CLASSES: dict[str, type[HepSensor]] = {
     "account_balance": HepAccountBalanceSensor,
     "debug": HepDebugSensor,
+    "financial_debug": HepDebugSensor,
+    "forecast_balance_at_spring": HepForecastSensor,
+    "forecast_prepayment_runway": HepForecastSensor,
+    "forecast_required_monthly_payment": HepForecastSensor,
+    "forecast_required_one_time_payment": HepForecastSensor,
 }

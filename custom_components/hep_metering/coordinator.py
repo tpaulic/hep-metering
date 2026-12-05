@@ -23,6 +23,7 @@ from .api import (
     HepRateLimitedError,
     MAX_RETRY_AFTER,
     add_months,
+    configured_metering_api_url,
     is_trusted_metering_url,
     period_key,
     safe_url,
@@ -46,7 +47,6 @@ from .const import (
     CONF_OMM,
     CONF_PLANNED_MONTHLY_PAYMENT,
     DOMAIN,
-    METERING_BASE_URL,
 )
 from .session import create_isolated_session
 from .tariffs import DEFAULT_TARIFF, HepTariff, elektra_tariff, hepi_tariff
@@ -122,18 +122,8 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def metering_api_url(self) -> str:
-        """Return the custom, detected, or default metering API URL.
-
-        Only URLs on the official metering portal are used: the metering
-        login is sent to this URL.
-        """
-        for url in (
-            self.entry.options.get(CONF_CUSTOM_METERING_API_URL),
-            self.entry.options.get(CONF_METERING_API_URL),
-        ):
-            if url and is_trusted_metering_url(url):
-                return url
-        return METERING_BASE_URL
+        """Return the custom, detected, or default metering API URL."""
+        return configured_metering_api_url(self.entry.options)
 
     def _metering_client(self, base_url: str | None = None) -> HepMeteringClient:
         return HepMeteringClient(

@@ -66,3 +66,29 @@ def test_energy_sensors_use_a_state_class_home_assistant_accepts() -> None:
                 SensorStateClass.TOTAL,
                 SensorStateClass.TOTAL_INCREASING,
             ), description.key
+
+
+def test_large_attributes_are_kept_out_of_history() -> None:
+    from homeassistant.const import MATCH_ALL
+
+    from custom_components.hep_metering.binary_sensor import (
+        HepPrepaymentSufficientBinarySensor,
+    )
+    from custom_components.hep_metering.sensor import _SENSOR_CLASSES, SENSORS
+
+    for description in SENSORS:
+        if description.key.startswith("forecast_"):
+            unrecorded = _SENSOR_CLASSES[description.key]._unrecorded_attributes
+            assert "months" in unrecorded, description.key
+    for key in ("debug", "financial_debug"):
+        assert MATCH_ALL in _SENSOR_CLASSES[key]._unrecorded_attributes
+    assert "months" in HepPrepaymentSufficientBinarySensor._unrecorded_attributes
+
+
+def test_last_surplus_is_unknown_without_account_data() -> None:
+    from custom_components.hep_metering.sensor import SENSORS
+
+    surplus = next(d for d in SENSORS if d.key == "last_surplus_amount")
+    assert surplus.value_fn({}) is None
+    assert surplus.value_fn({"last_surplus_amount": -23.25}) == 23.25
+    assert surplus.value_fn({"last_surplus_amount": 0.0}) == 0.0

@@ -35,6 +35,8 @@ class HepPrepaymentSufficientBinarySensor(HepEntity, BinarySensorEntity):
     """On when the forecast balance stays non-negative until spring."""
 
     _attr_name = "HEP Prepayment Sufficient"
+    # Recalculated every hour and large; the summary values are recorded.
+    _unrecorded_attributes = frozenset({"months"})
 
     def __init__(self, coordinator: HepDataCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, "prepayment_sufficient")

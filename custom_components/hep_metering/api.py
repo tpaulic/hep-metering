@@ -4,6 +4,7 @@ import asyncio
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -15,6 +16,8 @@ import aiohttp
 
 from .const import (
     ACCOUNT_BASE_URL,
+    CONF_CUSTOM_METERING_API_URL,
+    CONF_METERING_API_URL,
     ELEKTRA_BASE_URL,
     METERING_API_URLS,
     METERING_BASE_URL,
@@ -51,6 +54,21 @@ def is_trusted_metering_url(value: str) -> bool:
         and not parsed.username
         and not parsed.password
     )
+
+
+def configured_metering_api_url(options: Mapping[str, Any]) -> str:
+    """Return the custom, detected, or default metering API URL.
+
+    Only URLs on the official metering portal are used: the metering login
+    is sent to this URL. An older version could store another URL.
+    """
+    for url in (
+        options.get(CONF_CUSTOM_METERING_API_URL),
+        options.get(CONF_METERING_API_URL),
+    ):
+        if url and is_trusted_metering_url(url):
+            return normalize_api_base_url(url)
+    return METERING_BASE_URL
 
 
 def metering_api_version(base_url: str) -> str:
@@ -233,6 +251,10 @@ class HepiPriceListClient:
         # The CSV is saved in Windows-1250; only ASCII labels and numbers
         # are read from it.
         return parse_hepi_cjenik_csv(data.decode("cp1250", errors="replace"))
+
+
+# Quarter-hour readings in a day (92 or 100 on the clock change days).
+READINGS_PER_DAY = 96
 
 
 def parse_value(value: Any) -> float:
@@ -666,6 +688,13 @@ class HepMeteringClient:
 
         complete_day = int(imp_day["records"]) == 96 and int(exp_day["records"]) == 96
 
+        # Days the month totals cover, from their 15-minute readings. A day
+        # HEP has only partly published counts as part of a day, so the
+        # daily average (and the forecast's month extrapolation) uses the
+        # same readings as the total it divides.
+        import_days_covered = int(current_import_month["records"]) / READINGS_PER_DAY
+        export_days_covered = int(current_export_month["records"]) / READINGS_PER_DAY
+
         return {
             "date": last_day.isoformat(),
             "import_kwh": round(float(imp_day["kwh"]), 3),
@@ -682,17 +711,15 @@ class HepMeteringClient:
             "export_month_vt_kwh": current_export_month["vt_kwh"],
             "export_month_nt_kwh": current_export_month["nt_kwh"],
             "net_month_kwh": round(import_month_kwh - export_month_kwh, 3),
-            "import_monthly_average": round(
-                import_month_kwh / completed_current_days_count, 2
-            )
-            if completed_current_days_count
+            "import_monthly_average": round(import_month_kwh / import_days_covered, 2)
+            if import_days_covered
             else 0,
-            "export_monthly_average": round(
-                export_month_kwh / completed_current_days_count, 2
-            )
-            if completed_current_days_count
+            "export_monthly_average": round(export_month_kwh / export_days_covered, 2)
+            if export_days_covered
             else 0,
             "current_month_days_with_data": completed_current_days_count,
+            "import_month_days_covered": round(import_days_covered, 3),
+            "export_month_days_covered": round(export_days_covered, 3),
             "import_records": imp_day["records"],
             "export_records": exp_day["records"],
             "import_nonzero_records": imp_day["nonzero_records"],
