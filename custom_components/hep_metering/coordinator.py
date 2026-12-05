@@ -15,8 +15,10 @@ from homeassistant.util import dt as dt_util
 
 from .api import (
     HepAccountClient,
+    HepDataError,
     HepElektraAccountClient,
     HepiPriceListClient,
+    HepLoginRejectedError,
     HepMeteringClient,
     HepRateLimitedError,
     MAX_RETRY_AFTER,
@@ -53,9 +55,24 @@ _LOGGER = logging.getLogger(__name__)
 
 UPDATE_INTERVAL = timedelta(hours=1)
 
+# After a customer portal rejects the login, it is tried again only this
+# often until the login is updated: repeated wrong logins can lock the
+# account, and the rejection may also be a passing fault of the portal.
+ACCOUNT_LOGIN_RETRY = timedelta(hours=24)
+
 # Rate-limit state per config entry. Kept outside the coordinator so that a
 # pause also holds when Home Assistant retries the entry setup.
 _RATE_LIMIT_KEY = f"{DOMAIN}_rate_limit"
+
+
+def _local_now() -> datetime:
+    """Home Assistant's local time, without offset (as HEP data uses).
+
+    ``date.today()`` and ``datetime.now()`` use the system time zone, which
+    is often UTC in a container: shortly after midnight that is still the
+    previous day, and on the first of a month the previous month.
+    """
+    return dt_util.now().replace(tzinfo=None)
 
 
 def _update_failed(message: str, retry_after: float | None = None) -> UpdateFailed:
@@ -95,6 +112,8 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # portal is down so that metering sensors keep working.
         self._last_account: dict[str, Any] = {}
         self._account_last_success: str | None = None
+        # When the customer portal last rejected the login (UTC).
+        self._account_login_rejected_at: datetime | None = None
         # Set when HEP answers HTTP 429 (or 503 with Retry-After): no request
         # is sent before "paused_until". Consecutive limits double the wait.
         self._rate_limit: dict[str, Any] = hass.data.setdefault(
@@ -128,7 +147,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_fetch_metering(self) -> dict[str, Any]:
         """Fetch metering data and recover from a retired automatic endpoint."""
         try:
-            return await self._metering_client().fetch()
+            return await self._metering_client().fetch(_local_now())
         except aiohttp.ClientResponseError as err:
             custom_url = self.entry.options.get(CONF_CUSTOM_METERING_API_URL)
             uses_custom_url = bool(custom_url) and is_trusted_metering_url(custom_url)
@@ -154,7 +173,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 }
             )
             self.hass.config_entries.async_update_entry(self.entry, options=options)
-            return await self._metering_client(detected_url).fetch()
+            return await self._metering_client(detected_url).fetch(_local_now())
 
     async def _async_monthly_history(self, today: date) -> dict[str, dict[str, Any]]:
         """Return cached monthly totals for the months the forecast needs.
@@ -181,10 +200,13 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ]
         if missing:
             try:
-                fetched = await self._metering_client().fetch_monthly_totals(missing)
+                fetched = await self._metering_client().fetch_monthly_totals(
+                    missing, today=today
+                )
             except (
                 aiohttp.ClientError,
                 asyncio.TimeoutError,
+                HepDataError,
                 TypeError,
                 ValueError,
                 KeyError,
@@ -218,28 +240,34 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not (username and password):
             return {}
 
+        rejected_at = self._account_login_rejected_at
+        if rejected_at is not None:
+            if dt_util.utcnow() - rejected_at < ACCOUNT_LOGIN_RETRY:
+                return {
+                    **self._last_account,
+                    **self._account_portal_status("login_rejected"),
+                }
+            self._account_login_rejected_at = None
+
         try:
             if self.account_provider == ACCOUNT_PROVIDER_ELEKTRA:
                 account = await HepElektraAccountClient(
                     self.websession, username, password, self.entry_data.get(CONF_OMM)
-                ).fetch()
+                ).fetch(_local_now())
             else:
                 account = await HepAccountClient(
                     self.websession, username, password
-                ).fetch()
-        except RuntimeError as err:
-            # The portals answer a rejected login with HTTP 200 and an error
-            # body, which the clients raise as RuntimeError.
-            raise ConfigEntryAuthFailed(
-                "HEP customer portal login failed"
-            ) from err
+                ).fetch(_local_now())
+        except HepLoginRejectedError:
+            return self._account_login_rejected()
         except aiohttp.ClientResponseError as err:
             if err.status in (401, 403):
-                raise
+                return self._account_login_rejected()
             return self._account_unavailable(f"HTTP {err.status}")
         except (
             aiohttp.ClientError,
             asyncio.TimeoutError,
+            HepDataError,
             TypeError,
             ValueError,
             KeyError,
@@ -258,6 +286,23 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "account_portal_checked": dt_util.now().isoformat(timespec="seconds"),
             "account_portal_last_success": self._account_last_success,
         }
+
+    def _account_login_rejected(self) -> dict[str, Any]:
+        """Ask for a new portal login without stopping the metering sensors.
+
+        Raising ConfigEntryAuthFailed would make Home Assistant stop every
+        update of the entry, metering included, although only the customer
+        portal login is wrong.
+        """
+        self._account_login_rejected_at = dt_util.utcnow()
+        _LOGGER.warning(
+            "HEP customer portal (%s) rejected the login; metering data is "
+            "updated, account data is kept from the last successful update. "
+            "Update the login in the repair or reauthentication prompt",
+            self.account_provider,
+        )
+        self.entry.async_start_reauth(self.hass)
+        return {**self._last_account, **self._account_portal_status("login_rejected")}
 
     def _account_unavailable(self, reason: str) -> dict[str, Any]:
         """Keep metering going when only the customer portal is down.
@@ -283,12 +328,18 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         the next update; None means the built-in copy is used.
         """
         cached = self._price_lists.get(name)
-        today = date.today()
+        today = _local_now().date()
         if cached is None or cached[1] != today:
             try:
                 cached = (await fetch(), today)
                 self._price_lists[name] = cached
-            except (aiohttp.ClientError, asyncio.TimeoutError, TypeError, ValueError) as err:
+            except (
+                aiohttp.ClientError,
+                asyncio.TimeoutError,
+                HepDataError,
+                TypeError,
+                ValueError,
+            ) as err:
                 _LOGGER.warning(
                     "Could not fetch the %s price list; using the %s prices: %s",
                     name,
@@ -369,6 +420,9 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ) from err
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise _update_failed(f"Could not reach HEP: {type(err).__name__}") from err
+        except HepDataError as err:
+            # The message never holds response data.
+            raise _update_failed(str(err)) from err
 
         self._rate_limit["strikes"] = 0
         return data
@@ -381,7 +435,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         tariff = await self._async_tariff(data)
         data.update(calculate_financial_projection(data, tariff))
 
-        today = date.today()
+        today = _local_now().date()
         history = await self._async_monthly_history(today)
         history[data["previous_month_period"]] = {
             "import_vt_kwh": data.get("previous_import_month_vt_kwh", 0),

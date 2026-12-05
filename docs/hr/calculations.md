@@ -23,11 +23,11 @@ Očitanja se po dobu dana dodjeljuju višoj (VT) ili nižoj (NT) tarifi:
 
 | Razdoblje | VT | NT |
 | --- | --- | --- |
-| Ljetno računanje vremena (travanj – rujan) | 08:00 – 22:00 | 22:00 – 08:00 |
-| Zimsko računanje vremena (listopad – ožujak) | 07:00 – 21:00 | 21:00 – 07:00 |
+| Ljetno računanje vremena (zadnja nedjelja u ožujku – zadnja nedjelja u listopadu) | 08:00 – 22:00 | 22:00 – 08:00 |
+| Zimsko računanje vremena (ostatak godine) | 07:00 – 21:00 | 21:00 – 07:00 |
 
-Ovo je približenje HEP-ova rasporeda po kalendarskim mjesecima, a ne po
-točnim datumima pomicanja sata. Nedjelje i blagdani se ne računaju posebno.
+Ljetno računanje vremena prati točne datume pomicanja sata (vremenska zona
+Europe/Zagreb). Nedjelje i blagdani se ne računaju posebno.
 
 ## Tarife
 

@@ -53,3 +53,16 @@ def test_calculate_financial_projection_after_2026_06_bill_is_received() -> None
 
     for key, expected in fixture["expected_model"].items():
         assert result[key] == pytest.approx(expected, abs=0.01)
+
+
+def test_energy_sensors_use_a_state_class_home_assistant_accepts() -> None:
+    from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+
+    from custom_components.hep_metering.sensor import SENSORS
+
+    for description in SENSORS:
+        if description.device_class == SensorDeviceClass.ENERGY:
+            assert description.state_class in (
+                SensorStateClass.TOTAL,
+                SensorStateClass.TOTAL_INCREASING,
+            ), description.key

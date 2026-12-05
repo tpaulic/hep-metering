@@ -153,3 +153,94 @@ def test_only_official_metering_urls_are_trusted(url: str, trusted: bool) -> Non
     assert is_trusted_metering_url(url) is trusted
     for default in METERING_API_URLS:
         assert is_trusted_metering_url(default)
+
+
+def test_vt_nt_follows_summer_time_dates() -> None:
+    from datetime import datetime
+
+    from custom_components.hep_metering.api import is_high_tariff
+
+    # Summer time in 2026: 29 March - 25 October.
+    for day in ("2026-03-30", "2026-10-10", "2026-10-24", "2026-07-01"):
+        assert not is_high_tariff(datetime.fromisoformat(f"{day}T07:30:00")), day
+        assert is_high_tariff(datetime.fromisoformat(f"{day}T21:30:00")), day
+    for day in ("2026-03-27", "2026-10-26", "2026-01-15"):
+        assert is_high_tariff(datetime.fromisoformat(f"{day}T07:30:00")), day
+        assert not is_high_tariff(datetime.fromisoformat(f"{day}T21:30:00")), day
+
+
+async def test_fetch_uses_the_given_local_time(monkeypatch) -> None:
+    from datetime import date, datetime
+
+    client = HepMeteringClient(AsyncMock(), "user", "pass", "123")
+    client.login = AsyncMock(return_value=[])
+    requested: list[date] = []
+
+    def _day(day: str) -> list[dict[str, str]]:
+        return [
+            {"Datum": f"{day}T{h:02d}:{m:02d}:00", "Value": "1", "Status": "0"}
+            for h in range(24)
+            for m in (0, 15, 30, 45)
+        ]
+
+    async def _get_month_data(direction: str, month: date, **_: object):
+        requested.append(month)
+        return _day("2026-11-30") if month.month == 11 else _day("2026-12-01")
+
+    client.get_month_data = _get_month_data
+
+    # Shortly after midnight on 2 December local time (still 1 December in UTC).
+    data = await client.fetch(datetime(2026, 12, 2, 0, 30))
+
+    assert date(2026, 12, 1) in requested
+    assert data["date"] == "2026-12-01"
+    assert data["previous_month_period"] == "2026-11"
+    assert data["last_update"] == "2026-12-02T00:30:00"
+
+
+@pytest.mark.parametrize("response", [[], "<html>", None])
+async def test_unexpected_hepi_login_response_is_a_data_error(
+    monkeypatch, response
+) -> None:
+    from custom_components.hep_metering.api import HepAccountClient, HepDataError
+
+    async def _fake_request(*args, **kwargs):
+        return response
+
+    monkeypatch.setattr("custom_components.hep_metering.api._request_json", _fake_request)
+    with pytest.raises(HepDataError):
+        await HepAccountClient(AsyncMock(), "user", "secret").login()
+
+
+async def test_hepi_login_without_token_is_a_data_error(monkeypatch) -> None:
+    from custom_components.hep_metering.api import HepAccountClient, HepDataError
+
+    async def _fake_request(*args, **kwargs):
+        return {"Status": 1}
+
+    monkeypatch.setattr("custom_components.hep_metering.api._request_json", _fake_request)
+    with pytest.raises(HepDataError):
+        await HepAccountClient(AsyncMock(), "user", "secret").login()
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [],
+        [{"Datum": "not a date", "Value": "1", "Status": "0"}],
+        [{"Datum": "2026-12-01T10:00:00", "Status": "0"}],
+        [{"Datum": "2026-12-01T10:00:00", "Value": "x", "Status": "0"}],
+    ],
+)
+async def test_unreadable_metering_data_is_a_data_error(rows) -> None:
+    from datetime import datetime
+
+    from custom_components.hep_metering.api import HepDataError
+
+    client = HepMeteringClient(AsyncMock(), "user", "pass", "123")
+    client.login = AsyncMock(return_value=[])
+    client.get_month_data = AsyncMock(return_value=rows)
+
+    with pytest.raises(HepDataError) as err:
+        await client.fetch(datetime(2026, 12, 2, 12, 0))
+    assert "123" not in str(err.value)

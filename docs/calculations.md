@@ -24,11 +24,11 @@ Readings are assigned to the high (VT) or low (NT) tariff by time of day:
 
 | Period | VT | NT |
 | --- | --- | --- |
-| Summer time (April – September) | 08:00 – 22:00 | 22:00 – 08:00 |
-| Winter time (October – March) | 07:00 – 21:00 | 21:00 – 07:00 |
+| Summer time (last Sunday of March – last Sunday of October) | 08:00 – 22:00 | 22:00 – 08:00 |
+| Winter time (rest of the year) | 07:00 – 21:00 | 21:00 – 07:00 |
 
-This approximates HEP's schedule by calendar month rather than by the exact
-DST switch dates, and does not treat Sundays or holidays differently.
+Summer time follows the exact clock change dates (Europe/Zagreb time zone).
+Sundays and holidays are not treated differently.
 
 ## Tariffs
 

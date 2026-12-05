@@ -10,7 +10,10 @@ import aiohttp
 import pytest
 
 from custom_components.hep_metering import coordinator as coordinator_module
-from custom_components.hep_metering.api import HepRateLimitedError
+from custom_components.hep_metering.api import (
+    HepLoginRejectedError,
+    HepRateLimitedError,
+)
 from custom_components.hep_metering.calculations import calculate_financial_projection
 from custom_components.hep_metering.const import (
     ACCOUNT_PROVIDER_ELEKTRA,
@@ -32,7 +35,7 @@ def _client_returning(outcome):
         def __init__(self, *args, **kwargs) -> None:
             pass
 
-        async def fetch(self):
+        async def fetch(self, *args, **kwargs):
             if isinstance(outcome, BaseException):
                 raise outcome
             return outcome
@@ -51,6 +54,14 @@ def _coordinator(provider: str = ACCOUNT_PROVIDER_HEPI) -> HepDataCoordinator:
     coordinator.websession = None
     coordinator._last_account = {}
     coordinator._account_last_success = None
+    coordinator._account_login_rejected_at = None
+    coordinator.hass = None
+    coordinator.reauth_requests = 0
+
+    def _start_reauth(hass) -> None:
+        coordinator.reauth_requests += 1
+
+    coordinator.entry = SimpleNamespace(async_start_reauth=_start_reauth)
     return coordinator
 
 
@@ -71,6 +82,7 @@ def _response_error(status: int) -> aiohttp.ClientResponseError:
         _response_error(404),
         _response_error(500),
         ValueError("not JSON"),
+        coordinator_module.HepDataError("Unexpected HEP account response"),
     ],
 )
 async def test_portal_outage_keeps_last_account_data(
@@ -139,23 +151,52 @@ def test_projection_needs_the_account_balance() -> None:
     assert known["projection_base_balance"] == 0
 
 
-@pytest.mark.parametrize("status", [401, 403])
-async def test_rejected_credentials_still_fail(monkeypatch, status) -> None:
+@pytest.mark.parametrize(
+    "rejection",
+    [
+        _response_error(401),
+        _response_error(403),
+        HepLoginRejectedError("HEP account login failed (status 0)"),
+    ],
+)
+async def test_rejected_portal_login_asks_for_reauth_but_keeps_metering(
+    monkeypatch, rejection
+) -> None:
     coordinator = _coordinator()
-    monkeypatch.setattr(
-        coordinator_module, "HepAccountClient", _client_returning(_response_error(status))
-    )
-    with pytest.raises(aiohttp.ClientResponseError):
-        await coordinator._async_fetch_account()
+    monkeypatch.setattr(coordinator_module, "HepAccountClient", _client_returning(ACCOUNT))
+    await coordinator._async_fetch_account()
+
+    monkeypatch.setattr(coordinator_module, "HepAccountClient", _client_returning(rejection))
+    # No ConfigEntryAuthFailed: it would stop the metering updates as well.
+    data = await coordinator._async_fetch_account()
+
+    assert data.items() >= ACCOUNT.items()
+    assert data["account_portal_available"] is False
+    assert data["account_portal_error"] == "login_rejected"
+    assert coordinator.reauth_requests == 1
 
 
-async def test_rejected_login_body_still_asks_for_reauth(monkeypatch) -> None:
+async def test_rejected_portal_login_is_not_retried_for_a_day(monkeypatch) -> None:
     coordinator = _coordinator()
-    monkeypatch.setattr(
-        coordinator_module, "HepAccountClient", _client_returning(RuntimeError("x"))
-    )
-    with pytest.raises(coordinator_module.ConfigEntryAuthFailed):
-        await coordinator._async_fetch_account()
+    calls: list[int] = []
+
+    class _Rejecting:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def fetch(self, *args, **kwargs):
+            calls.append(1)
+            raise HepLoginRejectedError("rejected")
+
+    monkeypatch.setattr(coordinator_module, "HepAccountClient", _Rejecting)
+    await coordinator._async_fetch_account()
+    again = await coordinator._async_fetch_account()
+    assert len(calls) == 1
+    assert again["account_portal_error"] == "login_rejected"
+
+    coordinator._account_login_rejected_at -= coordinator_module.ACCOUNT_LOGIN_RETRY
+    await coordinator._async_fetch_account()
+    assert len(calls) == 2
 
 
 async def test_rate_limit_is_not_swallowed(monkeypatch) -> None:

@@ -162,3 +162,36 @@ async def test_wrong_account_password_is_rejected(logins: dict[str, Any]) -> Non
 
     assert error == "account_auth_failed"
     assert updates == {}
+
+
+@pytest.mark.parametrize(
+    ("account_error", "expected"),
+    [
+        ("rejected", "account_auth_failed"),
+        ("data", "account_cannot_connect"),
+        (ValueError("not JSON"), "account_cannot_connect"),
+        (KeyError("Id"), "account_cannot_connect"),
+    ],
+)
+async def test_account_errors_are_shown_in_the_form(
+    logins: dict[str, Any], account_error, expected
+) -> None:
+    from custom_components.hep_metering.api import HepDataError, HepLoginRejectedError
+
+    logins["account_error"] = {
+        "rejected": HepLoginRejectedError("status 0"),
+        "data": HepDataError("Unexpected HEP account login response"),
+    }.get(account_error, account_error)
+
+    error, _ = await async_credential_updates(
+        None,
+        ENTRY_DATA,
+        {},
+        {
+            CONF_METERING_USERNAME: "user",
+            CONF_METERING_PASSWORD: "new-password",
+            CONF_ACCOUNT_PASSWORD: "new",
+        },
+    )
+
+    assert error == expected

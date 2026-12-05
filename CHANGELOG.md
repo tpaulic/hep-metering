@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+* VT/NT split follows the actual summer time dates (last Sunday of March to
+  last Sunday of October) instead of April–September. From 1 October to
+  the clock change, 07:00–08:00 was counted as VT and 21:00–22:00 as NT;
+  the same in the last days of March.
+* "Today" is taken from Home Assistant's time zone, not the system one.
+  In a container running on UTC, the first hour or two after midnight
+  counted as the previous day (and on the 1st as the previous month).
+* The six "Last Complete Day" kWh sensors no longer use the energy device
+  class, which Home Assistant only allows for totals and warned about.
+  Their statistics (mean/min/max) are kept.
+* A rejected customer portal login (HEPI or HEP Elektra) no longer stops
+  the metering sensors. Home Assistant asks for the new password, the
+  account sensors keep their last values, *HEP Account Portal* shows
+  `login_rejected`, and the portal login is retried only once a day until
+  it is updated.
+* Unexpected answers from HEP (no data, a changed format, an HTML page
+  instead of JSON) fail the update with a short message instead of an
+  "Unexpected error" with a traceback, and are shown as a connection error
+  in the setup and options forms instead of "Unexpected error".
+
 ## 1.4.3 - 2026-12-03
 
 ### Fixed

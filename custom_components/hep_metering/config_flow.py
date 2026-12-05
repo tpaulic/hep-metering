@@ -12,6 +12,7 @@ from homeassistant.data_entry_flow import FlowResult
 
 from .api import (
     HepAccountClient,
+    HepDataError,
     HepElektraAccountClient,
     HepMeteringClient,
     HepRateLimitedError,
@@ -50,8 +51,11 @@ _ACCOUNT_ERRORS = (
     aiohttp.ClientError,
     TimeoutError,
     RuntimeError,
-    TypeError,
+    HepDataError,
     HepRateLimitedError,
+    KeyError,
+    TypeError,
+    ValueError,
 )
 
 
@@ -71,6 +75,7 @@ def _account_error(err: Exception) -> str:
         return "rate_limited"
     if isinstance(err, aiohttp.ClientResponseError) and err.status in (400, 401, 403):
         return "account_auth_failed"
+    # HepLoginRejectedError: the portal answered the login with an error.
     if isinstance(err, RuntimeError):
         return "account_auth_failed"
     return "account_cannot_connect"
@@ -102,7 +107,7 @@ async def _validate_metering(
         return "rate_limited"
     except aiohttp.ClientResponseError as err:
         return "auth_failed" if err.status in (401, 403) else "cannot_connect"
-    except (aiohttp.ClientError, TimeoutError):
+    except (aiohttp.ClientError, TimeoutError, HepDataError):
         return "cannot_connect"
     except Exception:
         _LOGGER.exception("Unexpected error while checking HEP Metering login")
@@ -233,7 +238,7 @@ class HepMeteringConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "auth_failed"
                 else:
                     errors["base"] = "cannot_connect"
-            except (aiohttp.ClientError, TimeoutError):
+            except (aiohttp.ClientError, TimeoutError, HepDataError):
                 errors["base"] = "cannot_connect"
             except Exception:
                 _LOGGER.exception("Unexpected error while configuring HEP Metering")
@@ -529,8 +534,7 @@ class HepMeteringOptionsFlow(config_entries.OptionsFlow):
             except (
                 aiohttp.ClientError,
                 TimeoutError,
-                RuntimeError,
-                TypeError,
+                HepDataError,
                 ValueError,
             ):
                 errors["base"] = "invalid_api_url"

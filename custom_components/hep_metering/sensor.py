@@ -378,13 +378,14 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         value_fn=lambda d: d.get("last_update"),
     ),
 
-    # Last complete day
+    # Last complete day. One day's energy, reported a day or more late: kept
+    # as a measurement without the energy device class, which Home Assistant
+    # only accepts for totals (and the Energy dashboard must not use these).
     HepSensorEntityDescription(
         key="import_last_complete_day",
         name="HEP Import Last Complete Day",
         icon="mdi:transmission-tower-import",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.get("import_kwh"),
     ),
@@ -393,7 +394,6 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         name="HEP Export Last Complete Day",
         icon="mdi:transmission-tower-export",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.get("export_kwh"),
     ),
@@ -410,7 +410,6 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         name="HEP Import Last Complete Day VT",
         icon="mdi:white-balance-sunny",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.get("import_vt_kwh"),
     ),
@@ -419,7 +418,6 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         name="HEP Import Last Complete Day NT",
         icon="mdi:weather-night",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.get("import_nt_kwh"),
     ),
@@ -428,7 +426,6 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         name="HEP Export Last Complete Day VT",
         icon="mdi:white-balance-sunny",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.get("export_vt_kwh"),
     ),
@@ -437,7 +434,6 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
         name="HEP Export Last Complete Day NT",
         icon="mdi:weather-night",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.get("export_nt_kwh"),
     ),

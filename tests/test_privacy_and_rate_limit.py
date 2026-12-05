@@ -225,3 +225,16 @@ async def test_http_errors_do_not_leak_the_metering_point_into_update_errors() -
 
     assert "HTTP 500" in str(err.value)
     assert OMM not in str(err.value)
+
+
+async def test_unreadable_hep_data_fails_the_update_cleanly() -> None:
+    from custom_components.hep_metering.api import HepDataError
+
+    coordinator = _coordinator({"paused_until": None, "strikes": 0})
+    coordinator._async_update_from_hep = AsyncMock(
+        side_effect=HepDataError("No HEP metering data found")
+    )
+
+    with pytest.raises(coordinator_module.UpdateFailed) as err:
+        await coordinator._async_update_data()
+    assert "No HEP metering data found" in str(err.value)

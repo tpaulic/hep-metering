@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urljoin, urlsplit
+from zoneinfo import ZoneInfo
 
 import aiohttp
 
@@ -80,6 +81,21 @@ class HepRateLimitedError(Exception):
         super().__init__(f"HEP returned HTTP {status}; retry after {retry_after} s")
         self.status = status
         self.retry_after = retry_after
+
+
+class HepDataError(Exception):
+    """HEP answered, but with data the integration cannot read.
+
+    Usually a portal change or a temporary fault on HEP's side; the message
+    never contains response data.
+    """
+
+
+class HepLoginRejectedError(RuntimeError):
+    """A customer portal rejected the login in its response body.
+
+    The portals answer a wrong password with HTTP 200 and an error body.
+    """
 
 
 def parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
@@ -223,13 +239,32 @@ def parse_value(value: Any) -> float:
     return float(str(value).replace(",", "."))
 
 
+# HEP metering timestamps are local Croatian time without an offset.
+CROATIA_TZ = ZoneInfo("Europe/Zagreb")
+
+
 def is_high_tariff(dt: datetime) -> bool:
-    # Croatia tariff approximation:
-    # Summer time: VT 08:00-22:00, NT 22:00-08:00
-    # Winter time: VT 07:00-21:00, NT 21:00-07:00
-    if 4 <= dt.month <= 9:
-        return 8 <= dt.hour < 22
-    return 7 <= dt.hour < 21
+    """Return True when ``dt`` (Croatian local time) falls in the VT period.
+
+    HEP ODS: VT is 07:00-21:00 in winter time and 08:00-22:00 in summer
+    (daylight saving) time, the same hours on the CET clock. Summer time
+    runs from the last Sunday of March to the last Sunday of October, so it
+    is read from the time zone, not from the month. Sundays and holidays are
+    not treated differently.
+    """
+    local = dt if dt.tzinfo else dt.replace(tzinfo=CROATIA_TZ)
+    if local.dst():
+        return 8 <= local.hour < 22
+    return 7 <= local.hour < 21
+
+
+def _now_or(now: datetime | None) -> datetime:
+    """Return ``now`` or the system local time when it is not given.
+
+    Home Assistant passes its own local time: the system time zone of a
+    container is often UTC, which would move the day boundary.
+    """
+    return now if now is not None else datetime.now()
 
 
 def first_day_of_month(value: date) -> date:
@@ -302,7 +337,7 @@ class HepMeteringClient:
             except (
                 aiohttp.ClientError,
                 asyncio.TimeoutError,
-                TypeError,
+                HepDataError,
                 ValueError,
             ) as err:
                 last_error = err
@@ -316,7 +351,7 @@ class HepMeteringClient:
                 _LOGGER.info("Detected HEP Metering API %s at %s", version, candidate)
                 return candidate, version
 
-        raise RuntimeError(
+        raise HepDataError(
             "No supported HEP Metering API endpoint found"
         ) from last_error
 
@@ -329,7 +364,7 @@ class HepMeteringClient:
             json={"Username": self.username, "Password": self.password, "Token": ""},
         )
         if not isinstance(data, list):
-            raise TypeError("Unexpected HEP Metering login response")
+            raise HepDataError("Unexpected HEP Metering login response")
         return data
 
     async def fetch_omm_list(self) -> list[dict[str, Any]]:
@@ -373,7 +408,7 @@ class HepMeteringClient:
             log_errors=self.log_http_errors if log_errors is None else log_errors,
         )
         if not isinstance(data, list):
-            raise TypeError("Unexpected HEP Metering data response")
+            raise HepDataError("Unexpected HEP Metering data response")
         return data
 
     @staticmethod
@@ -464,7 +499,11 @@ class HepMeteringClient:
         return candidate_days
 
     async def fetch_monthly_totals(
-        self, months: list[date], max_concurrency: int = 4
+        self,
+        months: list[date],
+        max_concurrency: int = 4,
+        *,
+        today: date | None = None,
     ) -> dict[str, dict[str, float | int]]:
         """Fetch import/export VT/NT totals for complete past months.
 
@@ -477,7 +516,7 @@ class HepMeteringClient:
             return {}
 
         await self.login()
-        today = date.today()
+        today = today or _now_or(None).date()
         semaphore = asyncio.Semaphore(max_concurrency)
 
         rate_limited: list[HepRateLimitedError] = []
@@ -524,8 +563,16 @@ class HepMeteringClient:
                 )
                 continue
 
-            import_month = self.sum_month(import_data, today)
-            export_month = self.sum_month(export_data, today)
+            try:
+                import_month = self.sum_month(import_data, today)
+                export_month = self.sum_month(export_data, today)
+            except (KeyError, TypeError, ValueError, AttributeError) as err:
+                _LOGGER.debug(
+                    "HEP monthly history for %s could not be read: %s",
+                    period_key(month),
+                    type(err).__name__,
+                )
+                continue
             result[period_key(month)] = {
                 "import_vt_kwh": import_month["vt_kwh"],
                 "import_nt_kwh": import_month["nt_kwh"],
@@ -537,10 +584,11 @@ class HepMeteringClient:
             }
         return result
 
-    async def fetch(self) -> dict[str, Any]:
+    async def fetch(self, now: datetime | None = None) -> dict[str, Any]:
         await self.login()
 
-        today = date.today()
+        now = _now_or(now)
+        today = now.date()
         current_month_date = first_day_of_month(today)
         previous_month_date = first_day_of_month(previous_month(today))
 
@@ -556,6 +604,31 @@ class HepMeteringClient:
             self.get_month_data("R", previous_month_date),
         )
 
+        try:
+            return self._summarize(
+                now,
+                current_import_data,
+                current_export_data,
+                previous_import_data,
+                previous_export_data,
+            )
+        except (KeyError, TypeError, ValueError, AttributeError) as err:
+            raise HepDataError(
+                f"Unexpected HEP Metering data ({type(err).__name__})"
+            ) from err
+
+    def _summarize(
+        self,
+        now: datetime,
+        current_import_data: list[dict[str, Any]],
+        current_export_data: list[dict[str, Any]],
+        previous_import_data: list[dict[str, Any]],
+        previous_export_data: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Turn the current and previous month readings into sensor data."""
+        today = now.date()
+        previous_month_date = first_day_of_month(previous_month(today))
+
         current_import_days = self.group_by_day(current_import_data)
         current_export_days = self.group_by_day(current_export_data)
         previous_import_days = self.group_by_day(previous_import_data)
@@ -568,7 +641,7 @@ class HepMeteringClient:
             import_days, export_days, today
         )
         if not valid_days:
-            raise RuntimeError("No HEP metering data found")
+            raise HepDataError("No HEP metering data found")
 
         last_day = max(valid_days)
         imp_day = import_days[last_day]
@@ -642,7 +715,7 @@ class HepMeteringClient:
             "previous_export_month_records": previous_export_month["records"],
             "complete_day": complete_day,
             "data_quality": "complete" if complete_day else "partial",
-            "last_update": datetime.now().isoformat(timespec="seconds"),
+            "last_update": now.isoformat(timespec="seconds"),
         }
 
 
@@ -659,12 +732,18 @@ class HepAccountClient:
             f"{ACCOUNT_BASE_URL}/korisnik/prijava",
             json={"username": self.username, "password": self.password},
         )
+        if not isinstance(data, dict):
+            raise HepDataError("Unexpected HEP account login response")
         if data.get("Status") != 1:
             # Never put the response into the message: it may hold account
             # details, and the message can end up in the log.
-            status = data.get("Status") if isinstance(data, dict) else None
-            raise RuntimeError(f"HEP account login failed (status {status!r})")
-        return data["Token"], int(data["Id"])
+            raise HepLoginRejectedError(
+                f"HEP account login failed (status {data.get('Status')!r})"
+            )
+        try:
+            return data["Token"], int(data["Id"])
+        except (KeyError, TypeError, ValueError) as err:
+            raise HepDataError("Unexpected HEP account login response") from err
 
     async def get_balance(self, token: str, customer_id: int) -> dict[str, Any]:
         data = await _request_json(
@@ -675,10 +754,10 @@ class HepAccountClient:
             params={"time": "0"},
         )
         if not isinstance(data, dict):
-            raise TypeError("Unexpected HEP account response")
+            raise HepDataError("Unexpected HEP account response")
         return data
 
-    async def fetch(self) -> dict[str, Any]:
+    async def fetch(self, now: datetime | None = None) -> dict[str, Any]:
         token, customer_id = await self.login()
         data = await self.get_balance(token, customer_id)
         total = data.get("Total", {})
@@ -718,7 +797,7 @@ class HepAccountClient:
             "last_payment_amount": round(float(last_payment.get("Iznos", 0)), 2),
             "last_payment_date": last_payment.get("Datum"),
             "account_provider": "hepi",
-            "account_last_update": datetime.now().isoformat(timespec="seconds"),
+            "account_last_update": _now_or(now).isoformat(timespec="seconds"),
         }
 
 
@@ -750,8 +829,11 @@ class HepElektraAccountClient:
             f"{self.base_url}/korisnik/prijava",
             json={"username": self.username, "password": self.password, "token": ""},
         )
-        if not isinstance(data, dict) or not data.get("kupci"):
-            raise RuntimeError("HEP Elektra login returned no customers")
+        if not isinstance(data, dict):
+            raise HepDataError("Unexpected HEP Elektra login response")
+        if not data.get("kupci"):
+            # A rejected login answers without customers.
+            raise HepLoginRejectedError("HEP Elektra login returned no customers")
         return data
 
     async def get_promet(self, kupac_id: int) -> dict[str, Any]:
@@ -759,7 +841,7 @@ class HepElektraAccountClient:
             self.session, "GET", f"{self.base_url}/promet/{kupac_id}"
         )
         if not isinstance(data, dict):
-            raise TypeError("Unexpected HEP Elektra promet response")
+            raise HepDataError("Unexpected HEP Elektra promet response")
         return data
 
     async def get_cjenik(self) -> dict[str, Any]:
@@ -767,7 +849,7 @@ class HepElektraAccountClient:
             self.session, "GET", f"{self.base_url}/obracun/cjenik"
         )
         if not isinstance(data, dict):
-            raise TypeError("Unexpected HEP Elektra cjenik response")
+            raise HepDataError("Unexpected HEP Elektra cjenik response")
         return data
 
     @staticmethod
@@ -870,7 +952,7 @@ class HepElektraAccountClient:
             ],
         }
 
-    async def fetch(self) -> dict[str, Any]:
+    async def fetch(self, now: datetime | None = None) -> dict[str, Any]:
         korisnik = await self.login()
         kupac = self.select_kupac(korisnik["kupci"], self.omm)
         kupac_id = int(kupac["kupacId"])
@@ -881,7 +963,7 @@ class HepElektraAccountClient:
                 "customer_id": kupac_id,
                 "account_tariff_model": kupac.get("tarifniModel"),
                 "account_supply_address": kupac.get("pogAdresa"),
-                "account_last_update": datetime.now().isoformat(timespec="seconds"),
+                "account_last_update": _now_or(now).isoformat(timespec="seconds"),
             }
         )
         return data

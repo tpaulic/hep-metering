@@ -32,7 +32,12 @@ Poruke su navedene kako se prikazuju kad je Home Assistant na hrvatskom.
   očitanja. To je normalno rano u danu.
 - **Prijava ne radi nakon promjene lozinke na HEP-u:** otvorite obavijest o
   potrebnoj ponovnoj prijavi u **Postavke → Uređaji i usluge** i upišite novu
-  lozinku (vidi [Promjena lozinke](configuration.md#promjena-lozinke)).
+  lozinku (vidi [Promjena lozinke](configuration.md#promjena-lozinke)). Ako
+  je odbijena samo prijava na mojracun.hep.hr, senzori potrošnje se i dalje
+  osvježavaju, senzori računa zadržavaju zadnje vrijednosti, a *HEP Account
+  Portal* pokazuje `error: login_rejected`. Prijava na portal tada se
+  ponovno pokušava jednom dnevno dok ne upišete novu lozinku, kako pogrešna
+  lozinka ne bi zaključala račun.
 
 ## HTTP 400 „Mjerno mjesto ne sadrži podatke”
 
