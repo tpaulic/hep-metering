@@ -1,49 +1,61 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 - 2026-12-05
+
+### Upgrade notes
+
+* Entity IDs, automations, dashboards and history are not affected.
+* Entity names change: they are translated and shown after the device
+  name (see *Changed*). Dashboard cards without their own `name:` show the
+  new, longer names; names you set yourself are kept.
+
+### Changed
+
+* Entity names are translated (English and Croatian, following the Home
+  Assistant language) and shown after the device name, as Home Assistant
+  recommends: *HEP Metering - <address> Import this month* instead of
+  *HEP Import This Month*. Entity IDs stay the same, also on new installs,
+  so the IDs in the docs keep working. `sensor.hep_import_monthly_average`
+  and `sensor.hep_export_monthly_average` are now named *daily average*,
+  which is what they show.
+* A rejected customer portal login (HEPI or HEP Elektra) no longer stops
+  the metering sensors. Home Assistant asks for the new password, the
+  account sensors keep their last values,
+  `binary_sensor.hep_account_portal` shows `error: login_rejected`, and the
+  portal login is retried only once a day until it is updated, so a wrong
+  password cannot lock the account. A rejected HEP Metering login still
+  stops the entry and asks for the new password.
+* The forecast's month-by-month table (`months` attribute) and the
+  attributes of `sensor.hep_financial_debug` are no longer written to the
+  history database. They are recalculated every hour; the summary values
+  are still recorded.
 
 ### Fixed
 
 * VT/NT split follows the actual summer time dates (last Sunday of March to
   last Sunday of October) instead of April–September. From 1 October to
-  the clock change, 07:00–08:00 was counted as VT and 21:00–22:00 as NT;
-  the same in the last days of March.
+  the clock change, 07:00–08:00 was counted as VT and 21:00–22:00 as NT,
+  and the same in the last days of March, which changed the estimated
+  bill for two-tariff (Bijeli) models.
 * "Today" is taken from Home Assistant's time zone, not the system one.
   In a container running on UTC, the first hour or two after midnight
-  counted as the previous day (and on the 1st as the previous month).
-* The six "Last Complete Day" kWh sensors no longer use the energy device
-  class, which Home Assistant only allows for totals and warned about.
-  Their statistics (mean/min/max) are kept.
-* A rejected customer portal login (HEPI or HEP Elektra) no longer stops
-  the metering sensors. Home Assistant asks for the new password, the
-  account sensors keep their last values, *HEP Account Portal* shows
-  `login_rejected`, and the portal login is retried only once a day until
-  it is updated.
-* Unexpected answers from HEP (no data, a changed format, an HTML page
-  instead of JSON) fail the update with a short message instead of an
-  "Unexpected error" with a traceback, and are shown as a connection error
-  in the setup and options forms instead of "Unexpected error".
+  counted as the previous day, and on the 1st as the previous month.
 * The daily averages and the forecast's current month count a day HEP has
   only partly published as part of a day. Its readings were in the month
   total but the day was not counted, which overstated both early in the
   month.
-* *HEP Last Surplus Credit* is unknown without customer portal data
+* Unexpected answers from HEP (no data, a changed format, an HTML page
+  instead of JSON) fail the update with a short message instead of
+  "Unexpected error" with a traceback, and show as a connection error in
+  the setup and options forms.
+* The six `*_last_complete_day*` kWh sensors no longer use the energy
+  device class, which Home Assistant only allows for totals and warned
+  about. Their statistics (mean/min/max) are kept.
+* `sensor.hep_last_surplus_credit` is unknown without customer portal data
   instead of 0.
-* A stored metering API URL that is not on mjerenje.hep.hr (possible from
+* A stored metering API URL that is not on mjerenje.hep.hr (possible with
   versions before the URL check) is no longer used when checking a new
   login; the default URL is used instead, as for the regular updates.
-
-### Changed
-
-* Entity names are translated (English and Croatian) and shown after the
-  device name, as Home Assistant recommends, e.g. *HEP Metering - <address>
-  Import this month* instead of *HEP Import This Month*. **Entity IDs do
-  not change**, also on new installs, so automations, dashboards and
-  history keep working. Names you changed yourself are kept. The daily
-  averages are now named *Import/Export daily average*.
-* The forecast's month-by-month table (`months`) and the attributes of
-  *HEP Financial Debug* are no longer written to the history database.
-  They are recalculated every hour; the summary values are still recorded.
 
 ## 1.4.3 - 2026-12-03
 
