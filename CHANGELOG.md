@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.1 - 2026-12-05
+
+### Fixed
+
+* Device names (and so every entity name) no longer end in a space when
+  HEP sends the address with one, which showed as a double space before
+  the entity name.
+* HEPI: the balance sign follows the portal's label (*Preplata* / *Dug*),
+  as for HEP Elektra, so a debt is negative whether HEPI sends the amount
+  signed or not.
+* HEPI: the last bill, surplus credit and payment are the latest by date,
+  not the first in the portal's list. The last payment could be an older
+  one if the portal listed payments oldest first.
+
+### Added
+
+* Tests for HEPI account data, including how bills are dated: a HEPI bill
+  carries the first day of the billed month, so the 10/2026 bill bills
+  October (confirmed on live data).
+
 ## 1.5.0 - 2026-12-05
 
 ### Upgrade notes
