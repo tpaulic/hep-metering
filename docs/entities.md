@@ -101,7 +101,7 @@ customer portal login.
 
 | Entity | Unit | Description |
 | --- | --- | --- |
-| `sensor.hep_financial_breakdown` | € | Bill total; attributes hold every line of the estimate |
+| `sensor.hep_financial_breakdown` | € | Bill total; attributes hold every line of the estimate, the monthly supply fee (`supply_fee`) included |
 | `sensor.hep_bill_preview` | € | Estimated bill total of the previous month; attributes `previous` and `current` lay out each month's bill line by line (price, kWh, amount) as HEP prints it, with balance and last payment. Not written to the history database. Used by the [bill preview dashboard](dashboards.md#bill-preview). |
 | `sensor.hep_estimated_supply_energy_cost_this_month` | € | Energy supply cost |
 | `sensor.hep_estimated_distribution_cost_this_month` | € | Distribution |
@@ -146,7 +146,7 @@ All five share these attributes:
 | Entity | Description |
 | --- | --- |
 | `sensor.hep_billing_status` | `Received (YYYY-MM)` when HEP has billed the previous month, `Waiting (YYYY-MM)` while it has not. Until then the previous month's estimated result is included in the projected balance. |
-| `sensor.hep_billing_validation` | Compares the model's estimate for the previous month with the real HEP bill: `Waiting`, `Validated` (≤ 0.10 €), `Minor difference` (≤ 1.00 €) or `Difference detected`. Attributes list the actual, estimated and difference values. With a customer portal login, `kwh_check` compares kWh with HEP's own monthly figures, so a difference can be traced to kWh or to prices: `register` – import per tariff as HEP measured it (HEP Elektra: also export) against the sum of the 15-minute readings, for the latest month with both, tolerance 1 kWh; `billed` (HEPI) – billed kWh after self-supply netting against the model, latest billed month, tolerance 2 kWh; `status` `match` or `difference`. |
+| `sensor.hep_billing_validation` | Compares the model's estimate for the previous month with the real HEP bill: `Waiting`, `Validated` (≤ 0.10 €), `Minor difference` (≤ 1.00 €) or `Difference detected`. Attributes list the actual, estimated and difference values; while it waits, the actual and difference values are empty, since the latest bill is for an earlier month, and `last_bill_amount` holds that bill. With a customer portal login, `kwh_check` compares kWh with HEP's own monthly figures, so a difference can be traced to kWh or to prices: `register` – import per tariff as HEP measured it (HEP Elektra: also export) against the sum of the 15-minute readings, for the latest month with both, tolerance 1 kWh; `billed` (HEPI) – billed kWh after self-supply netting against the model, latest billed month, tolerance 2 kWh; `status` `match` or `difference`. |
 
 ## Technical (diagnostic)
 

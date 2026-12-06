@@ -210,6 +210,11 @@ def _billing_validation_attrs(d: dict[str, Any]) -> dict[str, Any]:
         )
 
     if not validation_ready:
+        # The last bill is for an earlier month than the estimate, so
+        # comparing them would show a difference that is not one.
+        actual_bill_total = actual_export_credit = actual_net_result = None
+        diff_bill_total = diff_export_credit = diff_net_result = None
+        max_abs_diff = None
         status = "Waiting for HEP bill"
     elif max_abs_diff is not None and max_abs_diff <= 0.10:
         status = "Validated"
@@ -237,6 +242,7 @@ def _billing_validation_attrs(d: dict[str, Any]) -> dict[str, Any]:
         "diff_net_result": diff_net_result,
         "max_abs_diff": round(max_abs_diff, 2) if max_abs_diff is not None else None,
 
+        "last_bill_amount": d.get("last_bill_amount"),
         "last_bill_date": d.get("last_bill_date"),
         "last_bill_due": d.get("last_bill_due"),
         "last_bill_status": d.get("last_bill_status"),
@@ -276,6 +282,7 @@ def _financial_breakdown_attrs(d: dict[str, Any]) -> dict[str, Any]:
         "renewable_fee": d.get("estimated_renewable_fee_this_month"),
         "solidarity_fee": d.get("estimated_solidarity_fee_this_month"),
         "solidarity_discount": d.get("estimated_solidarity_discount_this_month"),
+        "supply_fee": d.get("estimated_supply_fee_this_month"),
         "supply_total": d.get("estimated_supply_total_this_month"),
 
         "distribution_cost": d.get("estimated_distribution_cost_this_month"),

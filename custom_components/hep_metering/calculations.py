@@ -310,6 +310,7 @@ def calculate_financial_projection(
         "estimated_renewable_fee_this_month": current["renewable_fee"],
         "estimated_solidarity_fee_this_month": current["solidarity_fee"],
         "estimated_solidarity_discount_this_month": current["solidarity_discount"],
+        "estimated_supply_fee_this_month": current["supply_monthly_fee"],
         "billed_import_vt_kwh_this_month": current["billed_import_vt_kwh"],
         "billed_import_nt_kwh_this_month": current["billed_import_nt_kwh"],
         "billed_import_total_kwh_this_month": current["billed_import_total_kwh"],

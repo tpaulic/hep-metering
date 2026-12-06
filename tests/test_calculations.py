@@ -54,6 +54,15 @@ def test_calculate_financial_projection_after_2026_06_bill_is_received() -> None
     for key, expected in fixture["expected_model"].items():
         assert result[key] == pytest.approx(expected, abs=0.01)
 
+    # Every supply line, the monthly supply fee included, adds up to the total.
+    assert (
+        result["estimated_supply_energy_cost_this_month"]
+        + result["estimated_renewable_fee_this_month"]
+        + result["estimated_solidarity_fee_this_month"]
+        - result["estimated_solidarity_discount_this_month"]
+        + result["estimated_supply_fee_this_month"]
+    ) == pytest.approx(result["estimated_supply_total_this_month"], abs=0.02)
+
 
 def test_energy_sensors_use_a_state_class_home_assistant_accepts() -> None:
     from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
