@@ -26,7 +26,7 @@ button_card_templates:
       action: none
     styles:
       card:
-        - padding: 28px 32px
+        - padding: clamp(14px, 4vw, 28px) clamp(12px, 4vw, 32px)
         - background: "#ffffff"
         - color: "#000000"
         - font-family: Arial, Helvetica, sans-serif
@@ -44,6 +44,7 @@ button_card_templates:
           - text-align: left
           - width: 100%
           - justify-self: stretch
+          - white-space: normal
     custom_fields:
       bill: |
         [[[
@@ -69,7 +70,7 @@ button_card_templates:
           const model = String(b.tariff_name || '').replace(/(\S+)$/, (w) => w.toLowerCase());
           const single = b.single_rate;
 
-          const box = 'background:#ebebeb;border-radius:16px;padding:18px 20px;';
+          const box = 'background:#ebebeb;border-radius:16px;padding:18px 20px;box-sizing:border-box;';
           const tab = 'display:inline-block;background:#ebebeb;border-radius:0 14px 0 0;' +
             'padding:10px 18px;font-weight:bold;';
           const row = (label, qty, amount, opts = {}) =>
@@ -135,9 +136,11 @@ button_card_templates:
             surplus = `<div style="border-top:1px solid #000;border-bottom:1px solid #000;padding:8px 2px;margin:18px 0;">${surplus}</div>`;
           }
 
+          // Only a payment made within the billed period, as on the bill.
+          const paid = a.last_payment_date ? String(a.last_payment_date).slice(0, 10) : '';
           let payments = '';
-          if (!b.partial && a.last_payment_amount) {
-            payments = `<div style="flex:0 1 320px;min-width:240px;">` +
+          if (a.last_payment_amount && paid >= b.from && paid <= b.to) {
+            payments = `<div style="flex:0 1 320px;min-width:min(240px,100%);">` +
               `<div style="${tab}">UPLATE</div>` +
               `<table style="width:100%;border-collapse:collapse;">` +
               `<tr style="font-weight:bold;"><td style="padding:10px 4px 6px;">Datum uplate</td><td style="padding:10px 4px 6px;text-align:right;">€</td></tr>` +
@@ -149,15 +152,15 @@ button_card_templates:
 
           return `
             <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;">
-              <div style="${box}flex:1 1 380px;min-width:280px;">
+              <div style="${box}flex:1 1 380px;min-width:min(280px,100%);">
                 <table style="width:100%;border-collapse:collapse;">
-                  <tr><td style="padding:5px 0;">Ukupni iznos za opskrbu</td><td style="text-align:right;">${eur(b.supply_total)} €</td></tr>
+                  <tr><td style="padding:5px 0;">Ukupni iznos za opskrbu</td><td style="text-align:right;white-space:nowrap;padding-left:8px;">${eur(b.supply_total)} €</td></tr>
                   <tr><td style="padding:5px 0;border-bottom:1.5px solid #000;">Ukupni iznos za korištenje mreže i usluga</td>
-                      <td style="text-align:right;border-bottom:1.5px solid #000;">${eur(b.network_total)} €</td></tr>
-                  <tr><td style="padding:5px 0;">PDV ${nf(b.vat_rate * 100, 0)}%  (osnovica: ${eur(b.vat_base)})</td><td style="text-align:right;">${eur(b.vat)} €</td></tr>
+                      <td style="text-align:right;border-bottom:1.5px solid #000;white-space:nowrap;padding-left:8px;">${eur(b.network_total)} €</td></tr>
+                  <tr><td style="padding:5px 0;">PDV ${nf(b.vat_rate * 100, 0)}%  (osnovica: ${eur(b.vat_base)})</td><td style="text-align:right;white-space:nowrap;padding-left:8px;">${eur(b.vat)} €</td></tr>
                 </table>
               </div>
-              <div style="flex:0 1 280px;min-width:240px;">
+              <div style="flex:0 1 280px;min-width:min(240px,100%);">
                 <div style="${box}text-align:center;">
                   <div style="font-weight:bold;font-size:15px;">${title}</div>
                   <div style="font-weight:bold;font-size:44px;margin:14px 0;">${eur(b.bill_total)} €</div>
@@ -168,11 +171,11 @@ button_card_templates:
             </div>
             ${surplus || '<div style="height:18px;"></div>'}
             <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;">
-              <div style="flex:1 1 360px;min-width:300px;">
+              <div style="flex:1 1 360px;min-width:min(300px,100%);">
                 <div style="${tab}">OBRAČUN OPSKRBE <span style="font-weight:normal;font-size:11px;margin-left:24px;">Model: ${model}</span></div>
                 <table style="width:100%;border-collapse:collapse;">${supply}</table>
               </div>
-              <div style="flex:1 1 360px;min-width:300px;">
+              <div style="flex:1 1 360px;min-width:min(300px,100%);">
                 <div style="${tab}">OBRAČUN MREŽE</div>
                 <table style="width:100%;border-collapse:collapse;">${network}</table>
               </div>
