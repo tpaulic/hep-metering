@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.7.2 - 2026-12-06
+
+### Fixed
+
+* `sensor.hep_billing_validation` no longer compares the estimate with an
+  earlier month's bill while it waits for HEP to bill the previous month:
+  the actual and difference attributes are empty until that bill arrives.
+  The latest bill is in the new `last_bill_amount` attribute.
+
+### Added
+
+* `sensor.hep_financial_breakdown` lists the monthly supply fee as
+  `supply_fee`, so its lines add up to the bill total.
+
 ## 1.7.1 - 2026-12-06
 
 ### Fixed
