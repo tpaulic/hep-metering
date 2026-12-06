@@ -239,6 +239,21 @@ def calculate_bills(data: dict[str, Any], tariff: HepTariff = DEFAULT_TARIFF) ->
             period_to=data.get("date"),
             partial=True,
         )
+        # The account balance after each bill: today's balance less the
+        # previous month while HEP has not billed it, then less this month.
+        balance = data.get("balance")
+        previous_after = current_after = None
+        if balance is not None:
+            previous_after = float(balance)
+            if not data.get("previous_month_is_billed"):
+                previous_after += bills["bill_previous"]["month_result"]
+            current_after = previous_after + bills["bill_current"]["month_result"]
+        bills["bill_previous"]["balance_after"] = (
+            round(previous_after, 2) if previous_after is not None else None
+        )
+        bills["bill_current"]["balance_after"] = (
+            round(current_after, 2) if current_after is not None else None
+        )
     return bills
 
 

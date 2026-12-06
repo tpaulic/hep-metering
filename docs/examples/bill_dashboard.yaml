@@ -119,13 +119,17 @@ button_card_templates:
             ? `Procjena računa za ${pm}/${py}<div style="font-size:12px;font-weight:normal;">do ${day(b.to)}</div>`
             : `Procjena računa za ${pm}/${py}`;
 
+          // The balance after this bill (older versions: today's balance).
+          const after = b.balance_after !== undefined;
+          const bal = after ? b.balance_after : a.balance;
           let balance = '';
-          if (a.balance !== null && a.balance !== undefined) {
-            const credit = Number(a.balance) >= 0;
+          if (bal !== null && bal !== undefined) {
+            const credit = Number(bal) >= 0;
             const label = credit ? 'Vaša preplata' : 'Vaš dug';
             balance = `<div style="${box}text-align:center;margin-top:12px;">` +
               `<div style="font-weight:bold;font-size:15px;">${label}</div>` +
-              `<div style="font-weight:bold;font-size:30px;">${eur(-Number(a.balance))} €</div></div>`;
+              `<div style="font-weight:bold;font-size:30px;">${eur(-Number(bal))} €</div>` +
+              (after ? '<div style="font-size:11px;">nakon ovog računa</div>' : '') + `</div>`;
           }
 
           let surplus = '';

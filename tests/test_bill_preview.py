@@ -117,3 +117,53 @@ def test_previous_and_current_month_bills() -> None:
 
 def test_no_bills_without_metering_periods() -> None:
     assert calculate_bills({}) == {}
+
+
+def _december(**extra):
+    data = {
+        "previous_month_period": "2026-11",
+        "previous_import_month_vt_kwh": 540,
+        "previous_import_month_nt_kwh": 459,
+        "previous_export_month_vt_kwh": 149,
+        "previous_export_month_nt_kwh": 0,
+        "import_month_vt_kwh": 161,
+        "import_month_nt_kwh": 145,
+        "export_month_vt_kwh": 17,
+        "export_month_nt_kwh": 0,
+        "date": "2026-12-05",
+        "balance": 561.24,
+        "previous_month_is_billed": False,
+    }
+    data.update(extra)
+    return calculate_bills(data, hepi_tariff("HEPI Bijeli"))
+
+
+def test_balance_after_each_bill_while_the_previous_month_is_unbilled() -> None:
+    bills = _december()
+    previous, current = bills["bill_previous"], bills["bill_current"]
+
+    # The November bill has not been charged yet, so it comes off first.
+    assert previous["balance_after"] == pytest.approx(
+        561.24 + previous["month_result"], abs=0.005
+    )
+    assert current["balance_after"] == pytest.approx(
+        previous["balance_after"] + current["month_result"], abs=0.005
+    )
+    assert current["balance_after"] < previous["balance_after"] < 561.24
+
+
+def test_balance_after_once_the_previous_month_is_billed() -> None:
+    bills = _december(previous_month_is_billed=True)
+
+    # The balance already includes the November bill.
+    assert bills["bill_previous"]["balance_after"] == 561.24
+    assert bills["bill_current"]["balance_after"] == pytest.approx(
+        561.24 + bills["bill_current"]["month_result"], abs=0.005
+    )
+
+
+def test_no_balance_after_without_a_balance() -> None:
+    bills = _december(balance=None)
+
+    assert bills["bill_previous"]["balance_after"] is None
+    assert bills["bill_current"]["balance_after"] is None
