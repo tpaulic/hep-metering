@@ -63,6 +63,22 @@ entities:
     name: Previous month
 ```
 
+## Bill preview
+
+A dashboard that lays out the estimate like a HEPI bill – supply and network
+lines with prices and kWh, VAT, the bill total, surplus buyback, balance and
+last payment – for the previous month and the current month so far. It reads
+`sensor.hep_bill_preview` and needs
+[button-card](https://github.com/custom-cards/button-card) from HACS.
+
+Create a new dashboard, open ⋮ → **Edit dashboard** → ⋮ → **Raw configuration
+editor** and paste [examples/bill_dashboard.yaml](examples/bill_dashboard.yaml).
+For more metering points, add a view per point and set its `bill_entity`
+(`sensor.hep_bill_preview_2`, …).
+
+It is an estimate from the 15-minute readings, not a HEP bill: HEP bills the
+meter register, so kWh can differ by a few tenths.
+
 ## Prepayment forecast
 
 ```yaml

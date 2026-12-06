@@ -290,6 +290,23 @@ def _financial_breakdown_attrs(d: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _bill_preview_attrs(d: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "previous": d.get("bill_previous"),
+        "current": d.get("bill_current"),
+        "balance": d.get("balance"),
+        "balance_label": d.get("label"),
+        "last_payment_amount": d.get("last_payment_amount"),
+        "last_payment_date": d.get("last_payment_date"),
+        "last_bill_amount": d.get("last_bill_amount"),
+        "last_bill_date": d.get("last_bill_date"),
+        "last_billed_period": d.get("account_last_billed_period"),
+        "tariff_source": d.get("tariff_source"),
+        "tariff_prices_as_of": d.get("tariff_prices_as_of"),
+        "last_update": d.get("last_update"),
+    }
+
+
 def _financial_breakdown_state(d: dict[str, Any]) -> Any:
     return d.get("estimated_bill_total_this_month")
 
@@ -654,6 +671,16 @@ SENSORS: tuple[HepSensorEntityDescription, ...] = (
     ),
 
     HepSensorEntityDescription(
+        key="bill_preview",
+        translation_key="bill_preview",
+        object_id="hep_bill_preview",
+        icon="mdi:receipt-text",
+        native_unit_of_measurement="€",
+        device_class=SensorDeviceClass.MONETARY,
+        value_fn=lambda d: (d.get("bill_previous") or {}).get("bill_total"),
+        attr_fn=_bill_preview_attrs,
+    ),
+    HepSensorEntityDescription(
         key="financial_breakdown",
         translation_key="financial_breakdown",
         object_id="hep_financial_breakdown",
@@ -878,6 +905,7 @@ class HepForecastSensor(HepSensor):
 
 
 _SENSOR_CLASSES: dict[str, type[HepSensor]] = {
+    "bill_preview": HepDebugSensor,
     "account_balance": HepAccountBalanceSensor,
     "debug": HepDebugSensor,
     "financial_debug": HepDebugSensor,

@@ -207,6 +207,9 @@
       "estimated_vat_this_month": {
         "name": "Procijenjeni PDV ovaj mjesec"
       },
+      "bill_preview": {
+        "name": "Pregled računa"
+      },
       "financial_breakdown": {
         "name": "Financijska razrada"
       },

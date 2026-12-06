@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.7.0 - 2026-12-06
+
+### Added
+
+* `sensor.hep_bill_preview` lays out the estimate line by line as HEP
+  prints its bill, for the previous month and the current month so far:
+  each supply and network line with its price, kWh and amount (a netted
+  tariff line with a surplus shows the surplus price, as on the bill), VAT
+  and its base, the total, surplus buyback, balance and last payment. Its
+  attributes are not written to the history database.
+* A bill preview dashboard ([docs/examples/bill_dashboard.yaml](docs/examples/bill_dashboard.yaml),
+  needs button-card) that shows it laid out like a HEPI bill. It matches the
+  10/2026 HEPI bill line by line.
+
 ## 1.6.0 - 2026-12-05
 
 ### Added

@@ -116,6 +116,132 @@ def calculate_month_result(
     }
 
 
+def calculate_bill(
+    import_vt_kwh: float,
+    import_nt_kwh: float,
+    export_vt_kwh: float,
+    export_nt_kwh: float,
+    tariff: HepTariff = DEFAULT_TARIFF,
+    *,
+    period: str | None = None,
+    period_from: str | None = None,
+    period_to: str | None = None,
+    partial: bool = False,
+) -> dict[str, Any]:
+    """Lay out an estimated bill line by line, as HEP prints it.
+
+    Each line has its price and amount; amounts are rounded to cents per
+    line, the totals come from ``calculate_month_result``. On a netted
+    tariff line HEP shows the import minus export, negative when there is a
+    surplus, and then the surplus price instead of the energy price (e.g.
+    "viša tarifa po 0,077751 EUR/kWh, -299, 0,00" on the 10/2026 HEPI bill).
+    ``partial`` marks a month that is not over yet.
+    """
+    result = calculate_month_result(
+        import_vt_kwh, import_nt_kwh, export_vt_kwh, export_nt_kwh, tariff
+    )
+    single_rate = tariff.net_metering == "total"
+    if single_rate:
+        net_vt = (import_vt_kwh + import_nt_kwh) - (export_vt_kwh + export_nt_kwh)
+        net_nt = None
+    else:
+        net_vt = import_vt_kwh - export_vt_kwh
+        net_nt = import_nt_kwh - export_nt_kwh
+
+    billed_vt = result["billed_import_vt_kwh"]
+    billed_nt = result["billed_import_nt_kwh"]
+    billed_total = result["billed_import_total_kwh"]
+
+    def _line(kwh: float, price: float) -> float:
+        return round(kwh * price, 2)
+
+    def _shown_price(net: float | None, energy: float, surplus: float) -> float:
+        return surplus if net is not None and net < 0 else energy
+
+    return {
+        "period": period,
+        "from": period_from,
+        "to": period_to,
+        "partial": partial,
+        "tariff_name": tariff.name,
+        "single_rate": single_rate,
+        "consumption_vt_kwh": round(import_vt_kwh, 3),
+        "consumption_nt_kwh": round(import_nt_kwh, 3),
+        "production_vt_kwh": round(export_vt_kwh, 3),
+        "production_nt_kwh": round(export_nt_kwh, 3),
+        "net_vt_kwh": round(net_vt, 3),
+        "net_nt_kwh": round(net_nt, 3) if net_nt is not None else None,
+        "billed_kwh": billed_total,
+        # Supply (obračun opskrbe)
+        "energy_vt_price": _shown_price(net_vt, tariff.import_vt, tariff.export_vt),
+        "energy_vt": _line(billed_vt, tariff.import_vt),
+        "energy_nt_price": None if single_rate else _shown_price(
+            net_nt, tariff.import_nt, tariff.export_nt
+        ),
+        "energy_nt": None if single_rate else _line(billed_nt, tariff.import_nt),
+        "solidarity_price": tariff.solidarity_fee,
+        "solidarity": result["solidarity_fee"],
+        "renewable_price": tariff.renewable_fee,
+        "renewable": result["renewable_fee"],
+        "supply_fee_price": tariff.supply_monthly_fee,
+        "supply_fee": result["supply_monthly_fee"],
+        "solidarity_discount": result["solidarity_discount"],
+        "supply_total": result["supply_total"],
+        # Network (obračun mreže)
+        "distribution_vt_price": tariff.distribution_vt,
+        "distribution_vt": _line(billed_vt, tariff.distribution_vt),
+        "distribution_nt_price": None if single_rate else tariff.distribution_nt,
+        "distribution_nt": None if single_rate else _line(billed_nt, tariff.distribution_nt),
+        "transmission_vt_price": tariff.transmission_vt,
+        "transmission_vt": _line(billed_vt, tariff.transmission_vt),
+        "transmission_nt_price": None if single_rate else tariff.transmission_nt,
+        "transmission_nt": None if single_rate else _line(billed_nt, tariff.transmission_nt),
+        "metering_fee_price": tariff.metering_monthly_fee,
+        "metering_fee": result["metering_fee"],
+        "network_total": result["network_total"],
+        # Totals
+        "vat_rate": tariff.vat_rate,
+        "vat_base": round(result["supply_total"] + result["network_total"], 2),
+        "vat": result["vat"],
+        "bill_total": result["estimated_bill_total"],
+        "surplus_kwh": result["surplus_export_total_kwh"],
+        "surplus_credit": result["export_credit"],
+        "month_result": result["month_result"],
+    }
+
+
+def calculate_bills(data: dict[str, Any], tariff: HepTariff = DEFAULT_TARIFF) -> dict[str, Any]:
+    """Bill layouts for the previous month and the current month so far."""
+    bills: dict[str, Any] = {}
+    previous = data.get("previous_month_period")
+    if previous:
+        start = date.fromisoformat(f"{previous}-01")
+        end = add_months(start, 1) - timedelta(days=1)
+        bills["bill_previous"] = calculate_bill(
+            float(data.get("previous_import_month_vt_kwh", 0) or 0),
+            float(data.get("previous_import_month_nt_kwh", 0) or 0),
+            float(data.get("previous_export_month_vt_kwh", 0) or 0),
+            float(data.get("previous_export_month_nt_kwh", 0) or 0),
+            tariff,
+            period=previous,
+            period_from=start.isoformat(),
+            period_to=end.isoformat(),
+        )
+        current_start = add_months(start, 1)
+        bills["bill_current"] = calculate_bill(
+            float(data.get("import_month_vt_kwh", 0) or 0),
+            float(data.get("import_month_nt_kwh", 0) or 0),
+            float(data.get("export_month_vt_kwh", 0) or 0),
+            float(data.get("export_month_nt_kwh", 0) or 0),
+            tariff,
+            period=period_key(current_start),
+            period_from=current_start.isoformat(),
+            period_to=data.get("date"),
+            partial=True,
+        )
+    return bills
+
+
 def calculate_financial_projection(
     data: dict[str, Any],
     tariff: HepTariff = DEFAULT_TARIFF,

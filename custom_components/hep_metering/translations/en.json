@@ -207,6 +207,9 @@
       "estimated_vat_this_month": {
         "name": "Estimated VAT this month"
       },
+      "bill_preview": {
+        "name": "Bill preview"
+      },
       "financial_breakdown": {
         "name": "Financial breakdown"
       },

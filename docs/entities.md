@@ -102,6 +102,7 @@ customer portal login.
 | Entity | Unit | Description |
 | --- | --- | --- |
 | `sensor.hep_financial_breakdown` | € | Bill total; attributes hold every line of the estimate |
+| `sensor.hep_bill_preview` | € | Estimated bill total of the previous month; attributes `previous` and `current` lay out each month's bill line by line (price, kWh, amount) as HEP prints it, with balance and last payment. Not written to the history database. Used by the [bill preview dashboard](dashboards.md#bill-preview). |
 | `sensor.hep_estimated_supply_energy_cost_this_month` | € | Energy supply cost |
 | `sensor.hep_estimated_distribution_cost_this_month` | € | Distribution |
 | `sensor.hep_estimated_transmission_cost_this_month` | € | Transmission |

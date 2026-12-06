@@ -1,0 +1,204 @@
+# HEP Metering – bill preview dashboard
+#
+# Shows the integration's estimate laid out like a HEPI bill: the previous
+# month and the current month so far. It is an estimate from the 15-minute
+# readings, not a HEP bill.
+#
+# Needs: custom:button-card (HACS). Create a new dashboard, open
+# ⋮ → Edit dashboard → ⋮ → Raw configuration editor, and paste this file.
+# One view per metering point: set `bill_entity` to its
+# sensor.hep_bill_preview entity (sensor.hep_bill_preview_2, … for more).
+
+button_card_templates:
+  hep_bill:
+    variables:
+      bill_entity: sensor.hep_bill_preview
+      month: previous
+    show_name: false
+    show_icon: false
+    show_state: false
+    show_label: false
+    tap_action:
+      action: none
+    hold_action:
+      action: none
+    double_tap_action:
+      action: none
+    styles:
+      card:
+        - padding: 28px 32px
+        - background: "#ffffff"
+        - color: "#000000"
+        - font-family: Arial, Helvetica, sans-serif
+        - font-size: 13px
+        - line-height: 1.35
+        - cursor: default
+        - max-width: 900px
+        - margin: 0 auto
+        - border-radius: 6px
+      grid:
+        - grid-template-areas: '"bill"'
+        - grid-template-columns: 100%
+      custom_fields:
+        bill:
+          - text-align: left
+          - width: 100%
+          - justify-self: stretch
+    custom_fields:
+      bill: |
+        [[[
+          const s = states[variables.bill_entity];
+          if (!s) return `<div>Nema entiteta ${variables.bill_entity}.</div>`;
+          const a = s.attributes;
+          const b = a[variables.month];
+          if (!b) return '<div>Nema podataka za račun.</div>';
+
+          const nf = (v, dec) => Number(v).toLocaleString('hr-HR', {
+            minimumFractionDigits: dec, maximumFractionDigits: dec });
+          const eur = (v) => (v === null || v === undefined) ? '' : nf(v, 2);
+          const prc = (v) => nf(v, 6);
+          const kwh = (v) => (v === null || v === undefined) ? '' : nf(Math.round(Number(v)), 0);
+          const day = (iso) => {
+            if (!iso) return '';
+            const [y, m, d] = String(iso).slice(0, 10).split('-');
+            return `${d}.${m}.${y}`;
+          };
+          const [py, pm] = b.period.split('-');
+          const inMonth = ['siječnju', 'veljači', 'ožujku', 'travnju', 'svibnju', 'lipnju',
+            'srpnju', 'kolovozu', 'rujnu', 'listopadu', 'studenom', 'prosincu'][Number(pm) - 1];
+          const model = String(b.tariff_name || '').replace(/(\S+)$/, (w) => w.toLowerCase());
+          const single = b.single_rate;
+
+          const box = 'background:#ebebeb;border-radius:16px;padding:18px 20px;';
+          const tab = 'display:inline-block;background:#ebebeb;border-radius:0 14px 0 0;' +
+            'padding:10px 18px;font-weight:bold;';
+          const row = (label, qty, amount, opts = {}) =>
+            `<tr style="${opts.bold ? 'font-weight:bold;' : ''}${opts.top ? 'border-top:1.5px solid #000;' : ''}">` +
+            `<td style="padding:6px 4px;border-bottom:1px solid #cfcfcf;">${label}</td>` +
+            `<td style="padding:6px 4px;border-bottom:1px solid #cfcfcf;text-align:right;white-space:nowrap;">${qty}</td>` +
+            `<td style="padding:6px 4px;border-bottom:1px solid #cfcfcf;text-align:right;white-space:nowrap;width:60px;">${amount}</td></tr>`;
+          const head = (left) =>
+            `<tr style="font-weight:bold;"><td style="padding:10px 4px 6px;">${left}</td>` +
+            `<td style="padding:10px 4px 6px;text-align:right;">Količina</td>` +
+            `<td style="padding:10px 4px 6px;text-align:right;">€</td></tr>`;
+          const period = `${day(b.from)} - ${day(b.to)}`;
+          const vt = single ? 'jedinstvena tarifa' : 'viša tarifa';
+
+          let supply = head(period);
+          supply += row(`${vt} po ${prc(b.energy_vt_price)} EUR/kWh`, kwh(b.net_vt_kwh), eur(b.energy_vt));
+          if (!single) supply += row(`niža tarifa po ${prc(b.energy_nt_price)} EUR/kWh`, kwh(b.net_nt_kwh), eur(b.energy_nt));
+          if (single) {
+            supply += row(`${vt} - potrošnja`, kwh(b.consumption_vt_kwh + b.consumption_nt_kwh), '');
+            supply += row(`${vt} - proizvodnja`, kwh(b.production_vt_kwh + b.production_nt_kwh), '');
+          } else {
+            supply += row('viša tarifa - potrošnja', kwh(b.consumption_vt_kwh), '');
+            supply += row('niža tarifa - potrošnja', kwh(b.consumption_nt_kwh), '');
+            supply += row('viša tarifa - proizvodnja', kwh(b.production_vt_kwh), '');
+            supply += row('niža tarifa - proizvodnja', kwh(b.production_nt_kwh), '');
+          }
+          if (b.solidarity_price > 0)
+            supply += row(`solidarna naknada po ${prc(b.solidarity_price)} EUR/kWh`, kwh(b.billed_kwh), eur(b.solidarity));
+          supply += row(`obnovljivi izvori po ${prc(b.renewable_price)} EUR/kWh`, kwh(b.billed_kwh), eur(b.renewable));
+          supply += row(`opskrbna naknada po ${nf(b.supply_fee_price, 3)} EUR/mjesec`, '1', eur(b.supply_fee));
+          if (b.solidarity_discount > 0)
+            supply += row('popust na solidarnu naknadu', '1', eur(-b.solidarity_discount));
+          supply += row('Ukupan iznos za opskrbu', '', eur(b.supply_total), { bold: true, top: true });
+
+          const dvt = single ? 'distribucija' : 'distribucija - viša tarifa';
+          const tvt = single ? 'prijenos' : 'prijenos - viša tarifa';
+          let network = head(period);
+          network += row(`${dvt} po ${prc(b.distribution_vt_price)} EUR/kWh`, kwh(b.net_vt_kwh), eur(b.distribution_vt));
+          if (!single) network += row(`distribucija - niža tarifa po ${prc(b.distribution_nt_price)} EUR/kWh`, kwh(b.net_nt_kwh), eur(b.distribution_nt));
+          network += row(`naknada za mjernu uslugu (br.mjeseci) po ${nf(b.metering_fee_price, 3)} EUR`, '1', eur(b.metering_fee));
+          network += row(`${tvt} po ${prc(b.transmission_vt_price)} EUR/kWh`, kwh(b.net_vt_kwh), eur(b.transmission_vt));
+          if (!single) network += row(`prijenos - niža tarifa po ${prc(b.transmission_nt_price)} EUR/kWh`, kwh(b.net_nt_kwh), eur(b.transmission_nt));
+          network += row('Ukupan iznos za korištenje mreže', '', eur(b.network_total), { bold: true, top: true });
+
+          const title = b.partial
+            ? `Procjena računa za ${pm}/${py}<div style="font-size:12px;font-weight:normal;">do ${day(b.to)}</div>`
+            : `Procjena računa za ${pm}/${py}`;
+
+          let balance = '';
+          if (a.balance !== null && a.balance !== undefined) {
+            const credit = Number(a.balance) >= 0;
+            const label = credit ? 'Vaša preplata' : 'Vaš dug';
+            balance = `<div style="${box}text-align:center;margin-top:12px;">` +
+              `<div style="font-weight:bold;font-size:15px;">${label}</div>` +
+              `<div style="font-weight:bold;font-size:30px;">${eur(-Number(a.balance))} €</div></div>`;
+          }
+
+          let surplus = '';
+          if (b.surplus_kwh > 0) {
+            surplus = b.partial
+              ? `• OTKUP (procjena): u ${inMonth} do sada ${kwh(b.surplus_kwh)} kWh električne energije - za ${eur(b.surplus_credit)} eura.`
+              : `• OTKUP (procjena): u ${inMonth} ${kwh(b.surplus_kwh)} kWh električne energije - za ${eur(b.surplus_credit)} eura.`;
+            surplus = `<div style="border-top:1px solid #000;border-bottom:1px solid #000;padding:8px 2px;margin:18px 0;">${surplus}</div>`;
+          }
+
+          let payments = '';
+          if (!b.partial && a.last_payment_amount) {
+            payments = `<div style="flex:0 1 320px;min-width:240px;">` +
+              `<div style="${tab}">UPLATE</div>` +
+              `<table style="width:100%;border-collapse:collapse;">` +
+              `<tr style="font-weight:bold;"><td style="padding:10px 4px 6px;">Datum uplate</td><td style="padding:10px 4px 6px;text-align:right;">€</td></tr>` +
+              `<tr><td style="padding:6px 4px;border-bottom:1px solid #cfcfcf;">${day(a.last_payment_date)}</td>` +
+              `<td style="padding:6px 4px;border-bottom:1px solid #cfcfcf;text-align:right;">${eur(a.last_payment_amount)}</td></tr>` +
+              `<tr style="font-weight:bold;border-top:1.5px solid #000;"><td style="padding:6px 4px;">Ukupno uplate</td>` +
+              `<td style="padding:6px 4px;text-align:right;">${eur(a.last_payment_amount)}</td></tr></table></div>`;
+          }
+
+          return `
+            <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;">
+              <div style="${box}flex:1 1 380px;min-width:280px;">
+                <table style="width:100%;border-collapse:collapse;">
+                  <tr><td style="padding:5px 0;">Ukupni iznos za opskrbu</td><td style="text-align:right;">${eur(b.supply_total)} €</td></tr>
+                  <tr><td style="padding:5px 0;border-bottom:1.5px solid #000;">Ukupni iznos za korištenje mreže i usluga</td>
+                      <td style="text-align:right;border-bottom:1.5px solid #000;">${eur(b.network_total)} €</td></tr>
+                  <tr><td style="padding:5px 0;">PDV ${nf(b.vat_rate * 100, 0)}%  (osnovica: ${eur(b.vat_base)})</td><td style="text-align:right;">${eur(b.vat)} €</td></tr>
+                </table>
+              </div>
+              <div style="flex:0 1 280px;min-width:240px;">
+                <div style="${box}text-align:center;">
+                  <div style="font-weight:bold;font-size:15px;">${title}</div>
+                  <div style="font-weight:bold;font-size:44px;margin:14px 0;">${eur(b.bill_total)} €</div>
+                  <div style="font-size:11px;">Model: ${model}</div>
+                </div>
+                ${balance}
+              </div>
+            </div>
+            ${surplus || '<div style="height:18px;"></div>'}
+            <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;">
+              <div style="flex:1 1 360px;min-width:300px;">
+                <div style="${tab}">OBRAČUN OPSKRBE <span style="font-weight:normal;font-size:11px;margin-left:24px;">Model: ${model}</span></div>
+                <table style="width:100%;border-collapse:collapse;">${supply}</table>
+              </div>
+              <div style="flex:1 1 360px;min-width:300px;">
+                <div style="${tab}">OBRAČUN MREŽE</div>
+                <table style="width:100%;border-collapse:collapse;">${network}</table>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:24px;margin-top:20px;">${payments}</div>
+            <div style="margin-top:22px;font-size:10px;color:#555;">
+              Procjena iz 15-minutnih očitanja (integracija HEP Metering, neslužbena) – nije račun HEP-a.
+              Cijene: ${a.tariff_source || ''}${a.tariff_prices_as_of ? ', na dan ' + day(a.tariff_prices_as_of) : ''}.
+            </div>`;
+        ]]]
+
+views:
+  - title: Račun
+    path: racun
+    icon: mdi:receipt-text
+    type: panel
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: custom:button-card
+            template: hep_bill
+            variables:
+              bill_entity: sensor.hep_bill_preview
+              month: previous
+          - type: custom:button-card
+            template: hep_bill
+            variables:
+              bill_entity: sensor.hep_bill_preview
+              month: current

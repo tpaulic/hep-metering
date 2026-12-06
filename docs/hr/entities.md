@@ -102,6 +102,7 @@ portal.
 | Entitet | Jedinica | Opis |
 | --- | --- | --- |
 | `sensor.hep_financial_breakdown` | € | Ukupni račun; atributi sadrže svaku stavku procjene |
+| `sensor.hep_bill_preview` | € | Procijenjeni ukupni račun prethodnog mjeseca; atributi `previous` i `current` slažu račun svakog mjeseca stavku po stavku (cijena, kWh, iznos) kako ga HEP ispisuje, sa stanjem i zadnjom uplatom. Ne zapisuje se u bazu povijesti. Koristi ga [dashboard s pregledom računa](dashboards.md#pregled-računa). |
 | `sensor.hep_estimated_supply_energy_cost_this_month` | € | Trošak energije |
 | `sensor.hep_estimated_distribution_cost_this_month` | € | Distribucija |
 | `sensor.hep_estimated_transmission_cost_this_month` | € | Prijenos |

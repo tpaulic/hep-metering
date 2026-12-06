@@ -63,6 +63,22 @@ entities:
     name: Prethodni mjesec
 ```
 
+## Pregled računa
+
+Dashboard koji procjenu prikazuje kao HEPI račun – stavke opskrbe i mreže s
+cijenama i kWh, PDV, ukupni iznos, otkup viška, stanje i zadnju uplatu – za
+prethodni mjesec i tekući mjesec do danas. Čita `sensor.hep_bill_preview` i
+treba [button-card](https://github.com/custom-cards/button-card) iz HACS-a.
+
+Napravite novi dashboard, otvorite ⋮ → **Uredi dashboard** → ⋮ → **Uređivač
+neobrađene konfiguracije** i zalijepite
+[examples/bill_dashboard.yaml](../examples/bill_dashboard.yaml). Za više
+mjernih mjesta dodajte prikaz po mjestu i postavite njegov `bill_entity`
+(`sensor.hep_bill_preview_2`, …).
+
+To je procjena iz 15-minutnih očitanja, a ne HEP-ov račun: HEP obračunava
+stanje brojila, pa se kWh mogu razlikovati za nekoliko desetinki.
+
 ## Prognoza preplate
 
 ```yaml

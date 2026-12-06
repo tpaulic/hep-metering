@@ -30,6 +30,7 @@ from .api import (
 )
 from .calculations import (
     FORECAST_HORIZON_MONTHS,
+    calculate_bills,
     calculate_financial_projection,
     calculate_prepayment_forecast,
     compare_with_hep_kwh,
@@ -451,6 +452,7 @@ class HepDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data.update(await self._async_fetch_account())
         tariff = await self._async_tariff(data)
         data.update(calculate_financial_projection(data, tariff))
+        data.update(calculate_bills(data, tariff))
 
         today = _local_now().date()
         history = await self._async_monthly_history(today)
