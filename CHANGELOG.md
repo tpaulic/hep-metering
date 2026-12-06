@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.3 - 2026-12-06
+
+### Fixed
+
+* The bill preview showed today's balance on both bills, so the current
+  month's bill did not account for the previous month's, which HEP had not
+  billed yet. Each bill in `sensor.hep_bill_preview` now has
+  `balance_after`, the balance after that bill, and the bill preview
+  dashboard ([docs/examples/bill_dashboard.yaml](docs/examples/bill_dashboard.yaml))
+  shows it. Copy its `hep_bill` template again.
+
 ## 1.7.2 - 2026-12-06
 
 ### Fixed
