@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.1 - 2026-12-06
+
+### Fixed
+
+* The bill preview dashboard ([docs/examples/bill_dashboard.yaml](docs/examples/bill_dashboard.yaml))
+  fits a phone or a pop-up: its text wraps and its blocks shrink, so the
+  network table is no longer cut off.
+* The bill preview dashboard lists a payment only when it was made within
+  the billed period, as HEP's bill does.
+
 ## 1.7.0 - 2026-12-06
 
 ### Added
