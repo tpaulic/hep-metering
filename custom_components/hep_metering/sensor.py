@@ -169,10 +169,23 @@ def _billing_validation_attrs(d: dict[str, Any]) -> dict[str, Any]:
         actual_export_credit = None
         last_bill = d.get("last_bill_amount")
         actual_net_result = -float(last_bill) if last_bill is not None else None
+        actual_export_credit_period = None
     else:
+        # The surplus credit of the compared month, not the latest one: a
+        # month without surplus has no credit row, and the latest is then
+        # for an earlier month. Without the per-month credits nothing is
+        # compared.
         actual_bill_total = d.get("last_bill_amount")
-        actual_export_credit = abs(float(d.get("last_surplus_amount") or 0))
-        actual_net_result = actual_export_credit - float(actual_bill_total or 0)
+        surplus_by_period = d.get("account_surplus_by_period")
+        actual_export_credit_period = d.get("previous_month_period")
+        if surplus_by_period is None or actual_export_credit_period is None:
+            actual_export_credit = None
+            actual_net_result = None
+        else:
+            actual_export_credit = abs(
+                float(surplus_by_period.get(actual_export_credit_period, 0.0))
+            )
+            actual_net_result = actual_export_credit - float(actual_bill_total or 0)
 
     estimated_bill_total = d.get("estimated_previous_month_bill_total")
     estimated_export_credit = d.get("estimated_previous_month_export_credit")
@@ -213,6 +226,7 @@ def _billing_validation_attrs(d: dict[str, Any]) -> dict[str, Any]:
         # The last bill is for an earlier month than the estimate, so
         # comparing them would show a difference that is not one.
         actual_bill_total = actual_export_credit = actual_net_result = None
+        actual_export_credit_period = None
         diff_bill_total = diff_export_credit = diff_net_result = None
         max_abs_diff = None
         status = "Waiting for HEP bill"
@@ -231,6 +245,8 @@ def _billing_validation_attrs(d: dict[str, Any]) -> dict[str, Any]:
 
         "actual_bill_total": round(float(actual_bill_total), 2) if actual_bill_total is not None else None,
         "actual_export_credit": round(float(actual_export_credit), 2) if actual_export_credit is not None else None,
+        # The month whose surplus credit is compared (HEPI).
+        "actual_export_credit_period": actual_export_credit_period,
         "actual_net_result": round(float(actual_net_result), 2) if actual_net_result is not None else None,
 
         "estimated_bill_total": estimated_bill_total,

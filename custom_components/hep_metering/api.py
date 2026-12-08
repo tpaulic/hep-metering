@@ -947,9 +947,18 @@ class HepAccountClient:
         last_bill = _latest(
             [x for x in bills if not x.get("Opis") and _amount(x.get("Iznos")) > 0]
         )
-        last_surplus = _latest(
-            [x for x in bills if x.get("Opis") == "Višak proizvedene energije"]
-        )
+        surpluses = [x for x in bills if x.get("Opis") == "Višak proizvedene energije"]
+        last_surplus = _latest(surpluses)
+        # The surplus credit per billed period, dated like the bills; rows
+        # of one period (a correction) are added up. A billed period
+        # without a row had no surplus credit.
+        surplus_by_period: dict[str, float] = {}
+        for row in surpluses:
+            period = parse_period_from_datetime(row.get("Datum"))
+            if period is not None:
+                surplus_by_period[period] = round(
+                    surplus_by_period.get(period, 0.0) + _amount(row.get("Iznos")), 2
+                )
         last_payment = _latest(payments)
         balance = HepAccountClient.parse_balance(total)
 
@@ -965,6 +974,8 @@ class HepAccountClient:
             "last_bill_status": last_bill.get("StatusText"),
             "last_surplus_amount": round(_amount(last_surplus.get("Iznos")), 2),
             "last_surplus_date": last_surplus.get("Datum"),
+            "last_surplus_period": parse_period_from_datetime(last_surplus.get("Datum")),
+            "account_surplus_by_period": surplus_by_period,
             "last_payment_amount": round(_amount(last_payment.get("Iznos")), 2),
             "last_payment_date": last_payment.get("Datum"),
         }

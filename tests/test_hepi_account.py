@@ -102,3 +102,32 @@ def test_hepi_balance_sign_follows_the_label(total, balance) -> None:
 def test_unreadable_hepi_balance_is_an_error_not_zero() -> None:
     with pytest.raises(ValueError):
         HepAccountClient.parse_promet({"Total": {"Iznos": "n/a", "Labela": "Dug"}})
+
+
+def test_hepi_surplus_credit_is_kept_per_billed_period() -> None:
+    result = HepAccountClient.parse_promet(PROMET)
+
+    assert result["account_surplus_by_period"] == {"2026-09": -40.02, "2026-10": -23.25}
+    assert result["last_surplus_period"] == "2026-10"
+
+
+def test_hepi_surplus_rows_of_one_period_are_added_up() -> None:
+    correction = {
+        "Datum": "2026-10-01T02:00:00+02:00",
+        "Opis": "Višak proizvedene energije",
+        "Iznos": 1.25,
+    }
+    result = HepAccountClient.parse_promet(
+        {**PROMET, "Racuni": [*PROMET["Racuni"], correction]}
+    )
+
+    assert result["account_surplus_by_period"]["2026-10"] == -22.0
+
+
+def test_hepi_without_surplus_rows_has_no_surplus_period() -> None:
+    result = HepAccountClient.parse_promet(
+        {**PROMET, "Racuni": [r for r in PROMET["Racuni"] if not r.get("Opis")]}
+    )
+
+    assert result["account_surplus_by_period"] == {}
+    assert result["last_surplus_period"] is None
