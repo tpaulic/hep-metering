@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.4 - 2026-12-08
+
+### Fixed
+
+* HEPI: `sensor.hep_billing_validation` compared the estimate with the
+  latest surplus credit, which in a month without surplus is an earlier
+  month's (the 11/2026 bill was compared with the 10/2026 credit and
+  showed `Difference detected`). The credit is now taken for the compared
+  month; a billed month without a credit row had no surplus credit. The
+  new `actual_export_credit_period` attribute names that month.
+
 ## 1.7.3 - 2026-12-06
 
 ### Fixed
